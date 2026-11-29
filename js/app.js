@@ -82,6 +82,9 @@
   const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 
   const els = {};
+  let posterSeq = 0;
+  let posterTimer = null;
+  let posterBusy = false;
 
   /* ------------------------------------------------------------------ */
   /* 启动                                                               */
@@ -213,6 +216,9 @@
       'featureDdlCount',
       'featureTimetableMeta', 'featureNotifyMeta', 'featureThemeMeta',
       'themeBtn', 'themeSettingsBtn', 'themeDialog', 'themeGrid', 'themeCurrent',
+      'posterBtn', 'posterDialog', 'posterDate', 'posterTodayBtn', 'posterShowNotes',
+      'posterShowTitle', 'posterStyles', 'posterPreview', 'posterPreviewWrap',
+      'posterLoading', 'posterZoomBtn', 'posterExportBtn',
       'timelineShell', 'weekShell', 'weekGridScroll', 'weekGrid', 'viewDay', 'viewWeek'
     ].forEach((id) => { els[id] = document.getElementById(id); });
   }
@@ -329,6 +335,7 @@
     if (week && els.selectionBar) els.selectionBar.hidden = true;
     if (week && !els.nowLine.hidden) els.nowLine.hidden = true;
     if (week && els.emptyOverlay) els.emptyOverlay.hidden = true;
+    if (els.posterBtn) els.posterBtn.hidden = week;
     updateTimelineHint();
   }
 
@@ -785,6 +792,100 @@
     if (!els.themeDialog.open) els.themeDialog.showModal();
   }
 
+  function posterOptions() {
+    const active = els.posterStyles ? els.posterStyles.querySelector('.poster-style.is-on') : null;
+    return {
+      showNotes: !!(els.posterShowNotes && els.posterShowNotes.checked),
+      showTitle: !!(els.posterShowTitle && els.posterShowTitle.checked),
+      style: active ? active.dataset.style : 'card'
+    };
+  }
+
+  function syncPosterStyle(style) {
+    if (!els.posterStyles) return;
+    els.posterStyles.querySelectorAll('[data-style]').forEach((btn) => {
+      const on = btn.dataset.style === style;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function openPosterDialog(date) {
+    if (!els.posterDialog || !window.DayFlow.poster) return;
+    const target = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : state.date;
+    const prefs = window.DayFlow.poster.loadPrefs();
+    els.posterDate.value = target;
+    els.posterShowNotes.checked = prefs.showNotes;
+    els.posterShowTitle.checked = prefs.showTitle;
+    syncPosterStyle(prefs.style);
+    els.posterPreview.hidden = true;
+    els.posterPreview.removeAttribute('src');
+    els.posterPreviewWrap.classList.remove('is-zoomed');
+    els.posterZoomBtn.textContent = '放大';
+    els.posterZoomBtn.setAttribute('aria-pressed', 'false');
+    els.posterPreviewWrap.classList.add('is-loading');
+    els.posterLoading.hidden = false;
+    els.posterLoading.textContent = '正在生成预览…';
+    if (!els.posterDialog.open) els.posterDialog.showModal();
+    const card = els.posterDialog.querySelector('.poster-card');
+    if (card) card.scrollTop = 0;
+    refreshPosterPreview();
+  }
+
+  function refreshPosterPreview() {
+    clearTimeout(posterTimer);
+    const seq = ++posterSeq;
+    posterTimer = setTimeout(async () => {
+      if (!els.posterDialog || !els.posterDialog.open) return;
+      const date = els.posterDate.value || state.date;
+      els.posterDate.value = date;
+      const opts = posterOptions();
+      window.DayFlow.poster.savePrefs(opts);
+      els.posterPreviewWrap.classList.add('is-loading');
+      els.posterLoading.hidden = false;
+      els.posterLoading.textContent = '正在生成预览…';
+      try {
+        const canvas = await window.DayFlow.poster.buildDayCanvas(date, opts);
+        if (seq !== posterSeq) return;
+        els.posterPreview.src = canvas.toDataURL('image/png');
+        els.posterPreview.hidden = false;
+        els.posterPreviewWrap.classList.remove('is-loading');
+        els.posterLoading.hidden = true;
+      } catch (err) {
+        if (seq !== posterSeq) return;
+        els.posterPreviewWrap.classList.remove('is-loading');
+        els.posterLoading.hidden = false;
+        els.posterLoading.textContent = '预览生成失败，请重试';
+      }
+    }, 120);
+  }
+
+  async function exportPosterImage() {
+    if (posterBusy || !window.DayFlow.poster) return;
+    const date = els.posterDate.value || state.date;
+    els.posterDate.value = date;
+    const opts = posterOptions();
+    window.DayFlow.poster.savePrefs(opts);
+    posterBusy = true;
+    els.posterExportBtn.disabled = true;
+    const oldText = els.posterExportBtn.textContent;
+    els.posterExportBtn.textContent = '准备中…';
+    try {
+      const canvas = await window.DayFlow.poster.buildDayCanvas(date, opts);
+      const result = await window.DayFlow.poster.shareCanvas(canvas, date);
+      if (result === 'shared') showToast('已打开分享');
+      else if (result === 'cancelled') showToast('已取消分享');
+      else if (result === 'native') showToast('请选择保存位置');
+      else showToast('已保存，可发送给朋友');
+    } catch (err) {
+      showToast('日程图生成失败，请重试');
+    } finally {
+      posterBusy = false;
+      els.posterExportBtn.disabled = false;
+      els.posterExportBtn.textContent = oldText;
+    }
+  }
+
   function initParallax() {
     if (initParallax.bound) return;
     initParallax.bound = true;
@@ -826,6 +927,7 @@
       case 'categories': openCategoryDialog(); break;
       case 'templates': saveTodayAsTemplate(); break;
       case 'theme': openThemeDialog(); break;
+      case 'share': openPosterDialog(state.date); break;
       case 'widget':
         if (nativeHas('requestPinWidget') && nativeCall('requestPinWidget')) {
           showToast('请在桌面确认添加小组件');
@@ -4245,6 +4347,37 @@
     });
     els.themeDialog.addEventListener('click', (e) => {
       if (e.target === els.themeDialog) els.themeDialog.close();
+    });
+
+    if (els.posterBtn) {
+      els.posterBtn.addEventListener('click', () => openPosterDialog(state.date));
+    }
+    els.posterDate.addEventListener('change', refreshPosterPreview);
+    els.posterTodayBtn.addEventListener('click', () => {
+      els.posterDate.value = U.todayStr();
+      refreshPosterPreview();
+    });
+    els.posterShowNotes.addEventListener('change', refreshPosterPreview);
+    els.posterShowTitle.addEventListener('change', refreshPosterPreview);
+    els.posterStyles.addEventListener('click', (e) => {
+      const option = e.target.closest('[data-style]');
+      if (!option) return;
+      syncPosterStyle(option.dataset.style);
+      refreshPosterPreview();
+    });
+    els.posterExportBtn.addEventListener('click', exportPosterImage);
+    els.posterZoomBtn.addEventListener('click', () => {
+      const zoomed = els.posterPreviewWrap.classList.toggle('is-zoomed');
+      els.posterZoomBtn.textContent = zoomed ? '缩小' : '放大';
+      els.posterZoomBtn.setAttribute('aria-pressed', zoomed ? 'true' : 'false');
+      if (zoomed) els.posterPreviewWrap.scrollTop = 0;
+    });
+    els.posterDialog.addEventListener('click', (e) => {
+      if (e.target === els.posterDialog) els.posterDialog.close();
+    });
+    els.posterDialog.addEventListener('close', () => {
+      posterSeq += 1;
+      clearTimeout(posterTimer);
     });
 
     els.selectionBar.addEventListener('click', (e) => {

@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private boolean fallbackUsed = false;
     private String pendingContent;
+    private String pendingMime;
     private String pendingEventId;
     private ValueCallback<Uri[]> filePathCallback;
     private android.speech.SpeechRecognizer speech;
@@ -341,6 +342,7 @@ public class MainActivity extends Activity {
         public void exportFile(final String filename, final String mime, final String content) {
             runOnUiThread(() -> {
                 pendingContent = content;
+                pendingMime = mime;
                 Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType(mime == null || mime.isEmpty() ? "text/calendar" : mime);
@@ -350,6 +352,7 @@ public class MainActivity extends Activity {
                     startActivityForResult(intent, REQ_SAVE_FILE);
                 } catch (Exception e) {
                     pendingContent = null;
+                    pendingMime = null;
                     Toast.makeText(MainActivity.this, "无法打开保存面板", Toast.LENGTH_SHORT).show();
                 }
             });
@@ -407,13 +410,23 @@ public class MainActivity extends Activity {
                 if (os == null) {
                     throw new IllegalStateException("output stream is null");
                 }
-                os.write(pendingContent.getBytes(StandardCharsets.UTF_8));
+                if (pendingMime != null && pendingMime.startsWith("image/")
+                        && pendingContent.startsWith("data:")) {
+                    int comma = pendingContent.indexOf(',');
+                    if (comma < 0) {
+                        throw new IllegalArgumentException("invalid image data");
+                    }
+                    os.write(Base64.decode(pendingContent.substring(comma + 1), Base64.DEFAULT));
+                } else {
+                    os.write(pendingContent.getBytes(StandardCharsets.UTF_8));
+                }
                 Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show();
             } catch (Exception e) {
                 Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show();
             }
         }
         pendingContent = null;
+        pendingMime = null;
     }
 
     private Bitmap loadBitmap(Uri uri) throws Exception {

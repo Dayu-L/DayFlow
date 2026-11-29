@@ -50,7 +50,7 @@ SHA-256：
 - 图片按钮优先调用原生桥接 `pickImage`：系统相册选取 → 原生读取 / EXIF 旋转 / 压缩到 1400px → 通过 `evaluateJavascript` 直接交给页面。这样完全不依赖 WebView 的 file-input 回传，解决“选完图片不进输入框”
 - WebView 的 `onShowFileChooser` + 可直接启动 `GET_CONTENT` / `OPEN_DOCUMENT` 仍保留，作为浏览器 file input 的兜底
 - 文件输入使用“可视隐藏”（1px + clip）而不是 `display:none`，兼容部分 WebView 不回调文件选择器的问题
-- 导出 `.ics` 使用 Android 系统保存面板（SAF），不需要存储权限
+- 导出 `.ics` 和日程分享图 PNG 都使用 Android 系统保存面板（SAF），不需要存储权限；PNG 以 data URL 交给原生解码后写入
 - 桌面小组件：4×2「时序 · 今日日程」，显示下一项 / 进行中日程、后续 2 项和 DDL / 任务数量；超过 3 项可用右下角 `‹ ›` 翻页，点日程直接打开对应事件，颜色跟随当前主题
 - 原生提醒：页面把提醒列表交给 `ReminderScheduler`，用 `AlarmManager` 写入系统闹钟；`ReminderReceiver` 负责弹通知
 - 提醒列表缓存在 `SharedPreferences`；`BootReceiver` 在开机、应用更新、修改时间 / 时区后自动重排
