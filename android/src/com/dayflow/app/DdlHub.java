@@ -248,6 +248,26 @@ final class DdlHub {
         return false;
     }
 
+    /** 忽略 / 取消忽略一个任务；完成后重新取一次视图并推给前端。 */
+    void setIgnored(final String key, final boolean ignored) {
+        if (!available()) {
+            emitError("这台机器上没有内置内核");
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                core.start(dnsCsv());
+                JSONObject params = new JSONObject();
+                params.put("key", key);
+                params.put("ignored", ignored);
+                core.call("ignore.set", params, 10000);
+                emitView(core.call("status", null, 10000));
+            } catch (Exception e) {
+                emitError(human(e));
+            }
+        });
+    }
+
     // ---------------------------------------------------------------- 账密登录
 
     /** 学号+密码登录（乐学/延河）；可能需要验证码，结果通过回调给前端。 */

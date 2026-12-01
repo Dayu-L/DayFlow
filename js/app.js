@@ -217,6 +217,9 @@
       'ddlLoginEclassPwd', 'ddlLoginAitaPwd', 'ddlForgetCreds', 'ddlAccountHint',
       'ddlCodeLayer', 'ddlCodeTitle', 'ddlCodeImg', 'ddlCodeTip',
       'ddlCodeInput', 'ddlCodeSubmit', 'ddlCodeCancel',
+      'tabDdl', 'ddlPage', 'ddlFinding', 'ddlRefreshBtn', 'ddlDeepBtn', 'ddlLoginToggle',
+      'ddlStamp', 'ddlRelogin', 'ddlReloginBtn', 'ddlLoginCard', 'ddlLoginState',
+      'ddlNativeHint', 'ddlWebFallback', 'ddlFilters', 'ddlHero', 'ddlGroups', 'ddlEmpty',
       'calendar', 'foldBtn', 'tabCalendar', 'tabFeatures', 'tabAgent',
       'featuresBtn', 'featuresBackBtn', 'featuresPage', 'featureTasksCount',
       'featureDdlCount',
@@ -634,29 +637,44 @@
   }
 
   function setMobileView(view, silent) {
-    state.mobileView = view === 'agent' ? 'agent' : (view === 'features' ? 'features' : 'calendar');
+    state.mobileView = view === 'agent' ? 'agent'
+      : view === 'features' ? 'features'
+        : view === 'ddl' ? 'ddl'
+          : 'calendar';
     const agentView = state.mobileView === 'agent';
     const featuresView = state.mobileView === 'features';
+    const ddlPageView = state.mobileView === 'ddl';
+    const calendarView = !agentView && !featuresView && !ddlPageView;
     document.body.classList.toggle('view-agent', agentView);
     document.body.classList.toggle('view-features', featuresView);
-    document.body.classList.toggle('view-calendar', !agentView && !featuresView);
+    document.body.classList.toggle('view-ddl', ddlPageView);
+    document.body.classList.toggle('view-calendar', calendarView);
     if (els.tabCalendar) {
-      els.tabCalendar.classList.toggle('is-on', !agentView && !featuresView);
-      els.tabCalendar.setAttribute('aria-selected', !agentView && !featuresView ? 'true' : 'false');
+      els.tabCalendar.classList.toggle('is-on', calendarView);
+      els.tabCalendar.setAttribute('aria-selected', calendarView ? 'true' : 'false');
     }
     if (els.tabFeatures) {
       els.tabFeatures.classList.toggle('is-on', featuresView);
       els.tabFeatures.setAttribute('aria-selected', featuresView ? 'true' : 'false');
     }
+    if (els.tabDdl) {
+      els.tabDdl.classList.toggle('is-on', ddlPageView);
+      els.tabDdl.setAttribute('aria-selected', ddlPageView ? 'true' : 'false');
+    }
     if (els.tabAgent) {
       els.tabAgent.classList.toggle('is-on', agentView);
       els.tabAgent.setAttribute('aria-selected', agentView ? 'true' : 'false');
+    }
+    /* 切到 DDL 页：有缓存就立即渲染（数据、登录卡、状态），再对一次原生 UI */
+    if (ddlPageView) {
+      renderDdlPage();
+      refreshDdlNativeUi();
     }
     if (agentView) {
       window.scrollTo({ top: 0, behavior: silent ? 'auto' : 'smooth' });
     } else {
       window.scrollTo(0, 0);
-      if (!featuresView && state.compact) requestAnimationFrame(() => applyDensity(false));
+      if (!featuresView && !ddlPageView && state.compact) requestAnimationFrame(() => applyDensity(false));
     }
   }
 
@@ -2596,24 +2614,629 @@
     els.ddlNativeStatus.title = whys.join('\n');
   }
 
+  /* ------------------------------------------------------------------ */
+  /* DDL 速查页（独立标签页，仿桌面版 dashboard.html）                      */
+  /* ------------------------------------------------------------------ */
+
+  /* ddlView() / __dayflowDdl 拿到的整份数据；切标签页直接复用这份缓存 */
+  let ddlViewData = null;
+  /* ddlStatus() / __dayflowDdlStatus 最近一次的卡状态 */
+  let ddlStatusData = null;
+  /* 筛选：来源单选，类型多选（空数组 = 全部） */
+  let ddlFilterPlat = 'all';
+  let ddlFilterKinds = [];
+  /* 账号卡：null 按条件自动，true 强制开，false 强制关 */
+  let ddlLoginForced = null;
+  /* 刷新中：本地置位 + 计时器兜底解锁 */
+  let ddlBusy = false;
+  let ddlRefreshTimer = 0;
+
+  const DDL_PLAT_ORDER = ['乐学', '智慧树', '延河课堂'];
+  const DDL_KIND_ORDER = ['作业', '考试/测验', '话题讨论', '问卷'];
+  const DDL_KIND_LABEL = { '考试/测验': '考试·测验' };
+  const DDL_ROW_KEYS = ['missed', 'urgent', 'week', 'later', 'unknown', 'done', 'ignored'];
+
+  /* 行内图标（内联 SVG，不依赖外网） */
+  const DDL_ICONS = {
+    chevD: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>',
+    chevU: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"></path></svg>',
+    ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg>',
+    eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 9.9a3 3 0 1 0 4.2 4.2"></path><path d="M10.7 5.1A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a13.2 13.2 0 0 1-1.7 2.7"></path><path d="M6.6 6.6A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6"></path><path d="m2 2 20 20"></path></svg>',
+    undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9c-2.5 0-4.9 1-6.7 2.7L3 8"></path><path d="M3 3v5h5"></path></svg>'
+  };
+
+  function ddlHasNative() {
+    return nativeHas('ddlAvailable') && !!nativeCall('ddlAvailable');
+  }
+
+  function ddlDate(iso) {
+    const s = String(iso || '').trim();
+    if (!s) return null;
+    const dt = new Date(s);
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+
+  /* RFC3339 → 「12-01 09:12」 */
+  function ddlFmtEnd(iso) {
+    const dt = ddlDate(iso);
+    if (!dt) return '';
+    return U.pad(dt.getMonth() + 1) + '-' + U.pad(dt.getDate()) + ' ' +
+      U.pad(dt.getHours()) + ':' + U.pad(dt.getMinutes());
+  }
+
+  function ddlLeftText(iso) {
+    const dt = ddlDate(iso);
+    if (!dt) return '';
+    const ms = dt.getTime() - Date.now();
+    if (ms < 0) return '已过期';
+    const m = Math.round(ms / 60000);
+    const d = Math.floor(m / 1440);
+    const h = Math.floor((m % 1440) / 60);
+    if (d >= 1) return '剩 ' + d + ' 天 ' + h + ' 时';
+    if (h >= 1) return '剩 ' + h + ' 时 ' + (m % 60) + ' 分';
+    return '剩 ' + Math.max(1, m) + ' 分';
+  }
+
+  /* hero 的大字：只给一个粒度（天 / 时 / 分） */
+  function ddlHeroCount(iso) {
+    const dt = ddlDate(iso);
+    if (!dt) return { text: '—', over: false };
+    const ms = dt.getTime() - Date.now();
+    if (ms < 0) return { text: '已过期', over: true };
+    const m = Math.max(1, Math.round(ms / 60000));
+    if (m >= 1440) return { text: Math.floor(m / 1440) + ' 天', over: false };
+    if (m >= 60) return { text: Math.floor(m / 60) + ' 时', over: false };
+    return { text: m + ' 分', over: false };
+  }
+
+  function ddlPlatClass(plat) {
+    if (plat === '智慧树') return 'ddl-plat zhs';
+    if (plat === '延河课堂') return 'ddl-plat aita';
+    return 'ddl-plat';
+  }
+
+  function ddlIconBtn(kind, key, label, iconKey) {
+    const attr = kind === 'ignore' ? 'data-ddl-ignore'
+      : kind === 'restore' ? 'data-ddl-restore'
+        : 'data-ddl-detail';
+    return '<button type="button" class="ddl-iconbtn" ' + attr + '="' + U.escapeHTML(String(key || '')) +
+      '" aria-label="' + label + '" title="' + label + '"' +
+      (kind === 'detail' ? ' aria-expanded="false"' : '') + '>' + DDL_ICONS[iconKey] + '</button>';
+  }
+
+  /* 一行：标题（整行可点） / 平台·课程·类型 / 截止 + 剩余 / 行尾图标 */
+  function ddlRowHTML(row, group) {
+    const url = String(row.url || '').trim();
+    const desc = String(row.desc || '').trim();
+    const key = String(row.key || '');
+    const mode = group === 'ignored' ? 'ignored' : (group === 'done' ? 'done' : '');
+    const title = String(row.title || '').trim() || '未命名任务';
+    const dateText = ddlFmtEnd(row.end);
+    const leftText = String(row.left || '').trim() || ddlLeftText(row.end);
+    const dt = ddlDate(row.end);
+    const over = !!(dt && dt.getTime() < Date.now());
+    const plat = String(row.platform || '').trim();
+    const sub = (plat ? '<span class="' + ddlPlatClass(plat) + '">' + U.escapeHTML(plat) + '</span>' : '') +
+      U.escapeHTML(String(row.course || '').trim() || '未知课程') +
+      ' · ' + U.escapeHTML(String(row.kind || '').trim() || '未知类型') +
+      (row.no_need ? ' · 无需提交' : '');
+
+    let actions = '';
+    if (mode === 'ignored') {
+      /* 自动忽略（已过期超 48 小时）恢复了也会再被忽略，不给按钮 */
+      if (!row.auto && key) actions = ddlIconBtn('restore', key, '恢复', 'undo');
+    } else if (mode !== 'done') {
+      if (desc) actions += ddlIconBtn('detail', key, '详情', 'chevD');
+      if (url) {
+        actions += '<a class="ddl-iconbtn" href="' + U.escapeHTML(url) +
+          '" target="_blank" rel="noopener" aria-label="打开任务页" title="打开">' + DDL_ICONS.ext + '</a>';
+      }
+      if (key) actions += ddlIconBtn('ignore', key, '忽略', 'eyeOff');
+    }
+
+    let html = '<div class="ddl-row' + (mode ? ' is-muted' : '') + '"' +
+      (url ? ' data-url="' + U.escapeHTML(url) + '"' : '') + '>' +
+      '<div class="ddl-rmain">' +
+      (url
+        ? '<a class="ddl-rtitle" href="' + U.escapeHTML(url) + '" target="_blank" rel="noopener">' + U.escapeHTML(title) + '</a>'
+        : '<span class="ddl-rtitle">' + U.escapeHTML(title) + '</span>') +
+      '<div class="ddl-rsub">' + sub + '</div>' +
+      '</div>' +
+      '<div class="ddl-rwhen">' +
+      (dateText ? '<div class="ddl-rdate">' + dateText + '</div>' : '') +
+      (leftText ? '<div class="ddl-rleft' + (over ? ' over' : '') + '">' + U.escapeHTML(leftText) + '</div>' : '') +
+      '</div>' +
+      '<div class="ddl-ractions">' + actions + '</div>' +
+      '</div>';
+    if (desc) {
+      const body = U.escapeHTML(desc.length > 800 ? desc.slice(0, 800) + '……（完整说明见任务页）' : desc)
+        .replace(/\n/g, '<br>');
+      html += '<div class="ddl-rdetail" hidden>' + body + '</div>';
+    }
+    return html;
+  }
+
+  function ddlRowsHTML(rows, group) {
+    return (rows || []).map((row) => ddlRowHTML(row, group)).join('');
+  }
+
+  /* 课程关闭行：课程 / 平台 / 学院 / 关闭时间 / 剩余 */
+  function ddlCloseHTML(c) {
+    const passed = !!c.passed;
+    const plat = String(c.platform || '').trim();
+    const college = String(c.college || '').trim();
+    const sub = (plat ? '<span class="' + ddlPlatClass(plat) + '">' + U.escapeHTML(plat) + '</span>' : '') +
+      U.escapeHTML(college || '学院未标注');
+    const when = ddlFmtEnd(c.end);
+    const leftText = passed ? '已关闭' : (String(c.left || '').trim() || ddlLeftText(c.end));
+    return '<div class="ddl-crow">' +
+      '<div class="ddl-rmain">' +
+      '<div class="ddl-ctitle">' + U.escapeHTML(String(c.title || '').trim() || '未命名课程') + '</div>' +
+      '<div class="ddl-rsub">' + sub + '</div>' +
+      '</div>' +
+      '<div class="ddl-rwhen">' +
+      (when ? '<div class="ddl-rdate">' + when + '</div>' : '') +
+      '<div class="ddl-rleft' + (passed ? ' over' : '') + '">' + U.escapeHTML(leftText) + '</div>' +
+      '</div>' +
+      '</div>';
+  }
+
+  /* 分组卡片：标题 + 条数 + 折叠按钮；空组整卡不渲染 */
+  let ddlFoldOpen = {};
+  function ddlGroupFolded(key) {
+    if (Object.prototype.hasOwnProperty.call(ddlFoldOpen, key)) return !ddlFoldOpen[key];
+    return key === 'done' || key === 'ignored';
+  }
+
+  function ddlGroupHTML(key, title, body, count) {
+    if (!count || !body) return '';
+    const folded = ddlGroupFolded(key);
+    return '<section class="ddl-card' + (folded ? ' is-folded' : '') + '" data-ddl-group="' + key + '">' +
+      '<div class="ddl-card-head">' +
+      '<h3>' + title + '</h3>' +
+      '<span class="ddl-count">' + count + ' 项</span>' +
+      '<button type="button" class="ddl-fold" data-ddl-fold="' + key + '" aria-expanded="' +
+      (folded ? 'false' : 'true') + '">' + (folded ? '展开' : '收起') + '</button>' +
+      '</div>' + body + '</section>';
+  }
+
+  function ddlAllRows(d) {
+    const rows = [];
+    DDL_ROW_KEYS.forEach((k) => { (d[k] || []).forEach((r) => rows.push(r)); });
+    return rows;
+  }
+
+  function ddlMatchRow(row, plat, kinds) {
+    if (!row) return false;
+    if (plat !== 'all' && String(row.platform || '') !== plat) return false;
+    if (kinds.length && kinds.indexOf(String(row.kind || '')) < 0) return false;
+    return true;
+  }
+
+  function ddlCountRows(rows, plat, kinds) {
+    return rows.filter((r) => ddlMatchRow(r, plat, kinds)).length;
+  }
+
+  function ddlFiltered(d) {
+    if (ddlFilterPlat === 'all' && !ddlFilterKinds.length) return d;
+    const out = {
+      fetched_at: d.fetched_at,
+      deep_at: d.deep_at,
+      urgent_days: d.urgent_days,
+      filtered: true
+    };
+    DDL_ROW_KEYS.forEach((k) => {
+      out[k] = (d[k] || []).filter((r) => ddlMatchRow(r, ddlFilterPlat, ddlFilterKinds));
+    });
+    out.closes = d.closes || [];
+    return out;
+  }
+
+  function ddlFilterCond() {
+    const parts = [];
+    if (ddlFilterPlat !== 'all') parts.push(ddlFilterPlat);
+    ddlFilterKinds.forEach((k) => parts.push(DDL_KIND_LABEL[k] || k));
+    return '筛选条件：' + (parts.join(' · ') || '全部');
+  }
+
+  function ddlHeroRow(d) {
+    const cand = [];
+    ['urgent', 'week', 'later', 'unknown'].forEach((k) => { (d[k] || []).forEach((r) => cand.push(r)); });
+    let best = null;
+    let bestAt = Number.MAX_SAFE_INTEGER;
+    cand.forEach((r) => {
+      const dt = ddlDate(r.end);
+      const at = dt ? dt.getTime() : Number.MAX_SAFE_INTEGER;
+      if (!best || at < bestAt) { best = r; bestAt = at; }
+    });
+    return best;
+  }
+
+  function ddlFindingText(hero) {
+    if (!hero) return '暂无未完成任务';
+    const title = String(hero.title || '').trim() || '未命名任务';
+    const dt = ddlDate(hero.end);
+    if (!dt) return '最近截止：' + title;
+    const ms = dt.getTime() - Date.now();
+    if (ms < 0) return '最近截止：' + title + '，已过期';
+    const m = Math.round(ms / 60000);
+    if (m >= 1440) return '最近截止：' + title + '，还有 ' + Math.floor(m / 1440) + ' 天';
+    if (m >= 60) return '最近截止：' + title + '，还有 ' + Math.floor(m / 60) + ' 小时';
+    return '最近截止：' + title + '，还有 ' + Math.max(1, m) + ' 分钟';
+  }
+
+  function ddlHeroHTML(d, hero) {
+    if (!hero) {
+      if (d.filtered) {
+        return '<section class="ddl-card"><div class="ddl-hero-inner"><div>' +
+          '<div class="ddl-hero-headline">当前筛选下没有任务</div>' +
+          '<div class="ddl-hero-meta">' + U.escapeHTML(ddlFilterCond()) +
+          '。换个条件，或点上方「清空筛选」。</div></div></div></section>';
+      }
+      return '<section class="ddl-card"><div class="ddl-hero-inner"><div>' +
+        '<div class="ddl-hero-headline">🎉 没有待办</div>' +
+        '<div class="ddl-hero-meta">下次同步发现新任务会自动出现在这里</div>' +
+        '</div></div></section>';
+    }
+    const cnt = ddlHeroCount(hero.end);
+    const url = String(hero.url || '').trim();
+    const title = String(hero.title || '').trim() || '未命名任务';
+    const plat = String(hero.platform || '').trim();
+    const meta = [plat, String(hero.course || '').trim(), String(hero.kind || '').trim()]
+      .filter(Boolean).join(' · ') + (ddlFmtEnd(hero.end) ? ' · 截止 ' + ddlFmtEnd(hero.end) : '');
+    return '<section class="ddl-card"><div class="ddl-hero-inner">' +
+      '<div class="ddl-hero-count' + (cnt.over ? ' over' : '') + '">' + cnt.text + '</div>' +
+      '<div class="ddl-hero-task">' +
+      (url
+        ? '<a class="ddl-hero-title" href="' + U.escapeHTML(url) + '" target="_blank" rel="noopener">' + U.escapeHTML(title) + '</a>'
+        : '<span class="ddl-hero-title">' + U.escapeHTML(title) + '</span>') +
+      '<div class="ddl-hero-meta">' + U.escapeHTML(meta) + '</div>' +
+      '</div></div></section>';
+  }
+
+  /* 筛选条：来源（单选）/ 类型（多选），带条数，选中态用 aria-pressed */
+  function renderDdlFilters(d) {
+    const box = els.ddlFilters;
+    if (!box) return;
+    const rows = ddlAllRows(d);
+    const seenPlat = [];
+    rows.forEach((r) => {
+      const p = String((r && r.platform) || '').trim();
+      if (p && seenPlat.indexOf(p) < 0) seenPlat.push(p);
+    });
+    const plats = DDL_PLAT_ORDER.filter((p) => seenPlat.indexOf(p) >= 0)
+      .concat(seenPlat.filter((p) => DDL_PLAT_ORDER.indexOf(p) < 0));
+    const seenKind = [];
+    rows.forEach((r) => {
+      const k = String((r && r.kind) || '').trim();
+      if (k && seenKind.indexOf(k) < 0) seenKind.push(k);
+    });
+    const kinds = DDL_KIND_ORDER.filter((k) => seenKind.indexOf(k) >= 0)
+      .concat(seenKind.filter((k) => DDL_KIND_ORDER.indexOf(k) < 0));
+    /* 数据刷新后消失的条件剔除掉，别带着一个永远筛不出东西的条件 */
+    if (ddlFilterPlat !== 'all' && plats.indexOf(ddlFilterPlat) < 0) ddlFilterPlat = 'all';
+    ddlFilterKinds = ddlFilterKinds.filter((k) => kinds.indexOf(k) >= 0);
+    if (!rows.length) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+
+    const chip = (attr, val, label, on, n, title) =>
+      '<button type="button" class="ddl-chip' + (n === 0 && !on ? ' zero' : '') + '" ' + attr +
+      '="' + U.escapeHTML(val) + '" aria-pressed="' + (on ? 'true' : 'false') + '"' +
+      (title ? ' title="' + U.escapeHTML(title) + '"' : '') + '>' + U.escapeHTML(label) +
+      '<span class="n">' + n + '</span></button>';
+
+    const groups = [];
+    let pg = '<div class="ddl-chipgroup" role="group" aria-label="按数据源筛选"><span class="ddl-chiplabel">来源</span>' +
+      chip('data-ddl-plat', 'all', '全部', ddlFilterPlat === 'all',
+        ddlCountRows(rows, 'all', ddlFilterKinds), '不限来源');
+    plats.forEach((p) => {
+      pg += chip('data-ddl-plat', p, p, ddlFilterPlat === p,
+        ddlCountRows(rows, p, ddlFilterKinds), '只看 ' + p + '（单选）');
+    });
+    groups.push(pg + '</div>');
+
+    let kg = '<div class="ddl-chipgroup" role="group" aria-label="按任务类型筛选（可多选）"><span class="ddl-chiplabel">类型</span>' +
+      chip('data-ddl-kind', 'all', '全部', ddlFilterKinds.length === 0,
+        ddlCountRows(rows, ddlFilterPlat, []), '不限类型');
+    kinds.forEach((k) => {
+      kg += chip('data-ddl-kind', k, DDL_KIND_LABEL[k] || k, ddlFilterKinds.indexOf(k) >= 0,
+        ddlCountRows(rows, ddlFilterPlat, [k]), '可多选：再点一次取消');
+    });
+    groups.push(kg + '</div>');
+
+    groups.push('<div class="ddl-chipgroup"><button type="button" class="ddl-chip clear" data-ddl-clear' +
+      (ddlFilterPlat === 'all' && !ddlFilterKinds.length ? ' hidden' : '') + '>清空筛选</button></div>');
+    box.hidden = false;
+    box.innerHTML = groups.join('');
+  }
+
+  function renderDdlBody(d) {
+    const f = ddlFiltered(d);
+    if (els.ddlFinding) els.ddlFinding.textContent = ddlFindingText(ddlHeroRow(d));
+    if (els.ddlHero) {
+      els.ddlHero.hidden = false;
+      els.ddlHero.innerHTML = ddlHeroHTML(f, ddlHeroRow(f));
+    }
+    const urgentDays = Number(d.urgent_days) > 0 ? Number(d.urgent_days) : 3;
+    const closes = f.closes || [];
+    let html = '';
+    html += ddlGroupHTML('missed', '❗ 已过期未提交', ddlRowsHTML(f.missed, 'missed'), (f.missed || []).length);
+    html += ddlGroupHTML('urgent', '🔥 ' + urgentDays + ' 天内截止', ddlRowsHTML(f.urgent, 'urgent'), (f.urgent || []).length);
+    html += ddlGroupHTML('week', '⏰ 7 天内截止', ddlRowsHTML(f.week, 'week'), (f.week || []).length);
+    html += ddlGroupHTML('later', '📅 更远期', ddlRowsHTML(f.later, 'later'), (f.later || []).length);
+    html += ddlGroupHTML('unknown', '❓ 提交状态未知', ddlRowsHTML(f.unknown, 'unknown'), (f.unknown || []).length);
+    html += ddlGroupHTML('closes', '🏁 课程关闭时间',
+      closes.length ? '<div class="ddl-closes">' + closes.map(ddlCloseHTML).join('') + '</div>' : '', closes.length);
+    html += ddlGroupHTML('done', '✅ 已完成', ddlRowsHTML(f.done, 'done'), (f.done || []).length);
+    html += ddlGroupHTML('ignored', '👁 已忽略', ddlRowsHTML(f.ignored, 'ignored'), (f.ignored || []).length);
+    if (els.ddlGroups) els.ddlGroups.innerHTML = html;
+  }
+
+  function ddlReadView() {
+    if (!nativeHas('ddlView')) return null;
+    const raw = nativeCall('ddlView');
+    if (!raw) return null;
+    try {
+      const d = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return d && typeof d === 'object' ? d : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function ddlStatusNow() {
+    if (!nativeHas('ddlStatus')) return ddlStatusData;
+    const raw = nativeCall('ddlStatus');
+    if (!raw) return ddlStatusData;
+    try {
+      const st = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (st && typeof st === 'object') ddlStatusData = st;
+    } catch (e) { /* 坏 JSON 就沿用上次 */ }
+    return ddlStatusData;
+  }
+
+  /* 标题行小字 + 登录失效横幅 + 登录卡显隐 */
+  function renderDdlMeta() {
+    const has = ddlHasNative();
+    const st = ddlStatusNow();
+    const busy = ddlBusy || !!(st && st.refreshing);
+    if (els.ddlRefreshBtn) els.ddlRefreshBtn.disabled = busy;
+    if (els.ddlDeepBtn) els.ddlDeepBtn.disabled = busy;
+    if (els.ddlStamp) {
+      const iso = (ddlViewData && (ddlViewData.fetched_at || ddlViewData.deep_at)) ||
+        (st && st.last_refresh) || '';
+      els.ddlStamp.textContent = busy ? '抓取中…' : (iso ? ddlStamp(iso) : '未同步');
+      els.ddlStamp.title = iso || '';
+    }
+    const eclass = (st && st.sources && st.sources.eclass) || null;
+    const loggedOut = !!eclass && eclass.ok === false;
+    const fetched = !!(ddlViewData && ddlViewData.fetched_at) || !!(st && st.last_refresh);
+    if (els.ddlRelogin) els.ddlRelogin.hidden = !(has && loggedOut && fetched && !busy);
+    if (els.ddlLoginCard) {
+      const needLogin = has && (!fetched || loggedOut);
+      const show = !has || (ddlLoginForced === null ? needLogin : ddlLoginForced);
+      els.ddlLoginCard.hidden = !show;
+    }
+    if (els.ddlLoginState) {
+      if (!has) els.ddlLoginState.textContent = '网页版 · 从电脑同步';
+      else if (eclass && eclass.ok) els.ddlLoginState.textContent = '乐学 已登录';
+      else if (loggedOut) els.ddlLoginState.textContent = '登录已失效';
+      else els.ddlLoginState.textContent = '未登录';
+    }
+    if (els.ddlLoginToggle) {
+      const on = !els.ddlLoginCard || !els.ddlLoginCard.hidden;
+      els.ddlLoginToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (els.ddlWebFallback) els.ddlWebFallback.hidden = has;
+    if (els.ddlNativeHint) els.ddlNativeHint.hidden = !has;
+  }
+
+  /* 整页渲染：data 省略时用缓存（切标签页就靠这个立即出内容） */
+  function renderDdlPage(data) {
+    if (!els.ddlPage) return;
+    let d = data;
+    if (d === undefined) d = ddlViewData || ddlReadView();
+    if (d && typeof d === 'object') ddlViewData = d;
+    renderDdlMeta();
+    if (!d || typeof d !== 'object') {
+      ddlViewData = null;
+      if (els.ddlFilters) { els.ddlFilters.hidden = true; els.ddlFilters.innerHTML = ''; }
+      if (els.ddlHero) { els.ddlHero.hidden = true; els.ddlHero.innerHTML = ''; }
+      if (els.ddlGroups) els.ddlGroups.innerHTML = '';
+      if (els.ddlEmpty) els.ddlEmpty.hidden = false;
+      if (els.ddlFinding) els.ddlFinding.textContent = '';
+      return;
+    }
+    if (els.ddlEmpty) els.ddlEmpty.hidden = true;
+    renderDdlFilters(d);
+    renderDdlBody(d);
+  }
+
+  function ddlToggleGroup(btn) {
+    const card = btn.closest('.ddl-card');
+    if (!card) return;
+    const key = btn.getAttribute('data-ddl-fold');
+    const folded = card.classList.toggle('is-folded');
+    ddlFoldOpen[key] = !folded;
+    btn.textContent = folded ? '展开' : '收起';
+    btn.setAttribute('aria-expanded', folded ? 'false' : 'true');
+  }
+
+  function ddlToggleDetail(btn) {
+    const row = btn.closest('.ddl-row');
+    const panel = row && row.nextElementSibling;
+    if (!panel || !panel.classList.contains('ddl-rdetail')) return;
+    const open = !panel.hidden;
+    panel.hidden = open;
+    btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+    btn.setAttribute('aria-label', open ? '详情' : '收起说明');
+    btn.title = open ? '详情' : '收起说明';
+    btn.classList.toggle('is-on', !open);
+    btn.innerHTML = open ? DDL_ICONS.chevD : DDL_ICONS.chevU;
+  }
+
+  /* 忽略 / 恢复后本地先动一次，原生推 __dayflowDdl 时再以官方数据为准 */
+  function ddlBucketFor(row, d) {
+    const dt = ddlDate(row.end);
+    if (!dt) return 'unknown';
+    const ms = dt.getTime() - Date.now();
+    if (ms < 0) return 'missed';
+    const urgentDays = Number(d && d.urgent_days) > 0 ? Number(d.urgent_days) : 3;
+    if (ms <= urgentDays * 864e5) return 'urgent';
+    if (ms <= 7 * 864e5) return 'week';
+    return 'later';
+  }
+
+  function ddlApplyIgnoreLocal(key, ignored) {
+    const d = ddlViewData;
+    if (!d || !key) return;
+    let row = null;
+    DDL_ROW_KEYS.forEach((k) => {
+      const arr = d[k];
+      if (!Array.isArray(arr)) return;
+      for (let i = arr.length - 1; i >= 0; i--) {
+        if (String(arr[i].key) === String(key)) {
+          row = arr[i];
+          arr.splice(i, 1);
+        }
+      }
+    });
+    if (!row) return;
+    row.ignored = !!ignored;
+    if (ignored) {
+      row.auto = false;
+      if (!Array.isArray(d.ignored)) d.ignored = [];
+      d.ignored.push(row);
+    } else {
+      const target = ddlBucketFor(row, d);
+      if (!Array.isArray(d[target])) d[target] = [];
+      d[target].push(row);
+    }
+    if (d.counts && typeof d.counts === 'object') {
+      const n = (k) => (Array.isArray(d[k]) ? d[k].length : 0);
+      d.counts = Object.assign({}, d.counts, {
+        missed: n('missed'),
+        done: n('done'),
+        unfinished: n('missed') + n('urgent') + n('week') + n('later') + n('unknown')
+      });
+    }
+    renderDdlPage(d);
+  }
+
+  function ddlSetIgnored(key, ignored) {
+    if (!key) return;
+    if (!nativeHas('ddlIgnore')) {
+      showToast('这个安卓版还不支持忽略，先升级');
+      return;
+    }
+    nativeCall('ddlIgnore', [key, !!ignored]);
+    showToast(ignored ? '已忽略这条' : '已恢复这条');
+    ddlApplyIgnoreLocal(key, !!ignored);
+  }
+
+  function ddlRefreshBusy(deep) {
+    ddlBusy = true;
+    renderDdlMeta();
+    showToast(deep ? '正在深扫（会顺带走一遍登录）…' : '正在刷新 DDL…');
+    if (ddlRefreshTimer) clearTimeout(ddlRefreshTimer);
+    ddlRefreshTimer = setTimeout(ddlRefreshIdle, 60000);
+  }
+
+  function ddlRefreshIdle() {
+    if (ddlRefreshTimer) {
+      clearTimeout(ddlRefreshTimer);
+      ddlRefreshTimer = 0;
+    }
+    ddlBusy = false;
+    renderDdlMeta();
+  }
+
+  function ddlRefresh(deep) {
+    if (!(nativeHas('ddlSync') && ddlHasNative())) {
+      /* 没有内核：回到云端 / 局域网 ddls.json */
+      syncYanhekt(false);
+      return;
+    }
+    ddlRefreshBusy(!!deep);
+    nativeCall('ddlSync', [!!deep]);
+  }
+
+  function ddlGoLogin() {
+    const card = els.ddlLoginCard;
+    if (!card) return;
+    ddlLoginForced = true;
+    renderDdlMeta();
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (els.ddlSid) {
+      setTimeout(() => { try { els.ddlSid.focus(); } catch (e) { /* 焦点拿不到就算了 */ } }, 320);
+    }
+  }
+
+  function ddlToggleLogin() {
+    const card = els.ddlLoginCard;
+    if (!card) return;
+    const open = card.hidden;
+    ddlLoginForced = open;
+    renderDdlMeta();
+    if (open) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* 事件委托：DOM 重建后依然生效，无需重绑 */
+  function onDdlPageClick(e) {
+    const platChip = e.target.closest('[data-ddl-plat]');
+    if (platChip) {
+      const val = platChip.getAttribute('data-ddl-plat');
+      ddlFilterPlat = val === ddlFilterPlat ? 'all' : val;
+      renderDdlPage(ddlViewData);
+      return;
+    }
+    const kindChip = e.target.closest('[data-ddl-kind]');
+    if (kindChip) {
+      const val = kindChip.getAttribute('data-ddl-kind');
+      if (val === 'all') ddlFilterKinds = [];
+      else if (ddlFilterKinds.indexOf(val) >= 0) ddlFilterKinds = ddlFilterKinds.filter((k) => k !== val);
+      else ddlFilterKinds = ddlFilterKinds.concat(val);
+      renderDdlPage(ddlViewData);
+      return;
+    }
+    if (e.target.closest('[data-ddl-clear]')) {
+      ddlFilterPlat = 'all';
+      ddlFilterKinds = [];
+      renderDdlPage(ddlViewData);
+      return;
+    }
+    const fold = e.target.closest('[data-ddl-fold]');
+    if (fold) { ddlToggleGroup(fold); return; }
+    const det = e.target.closest('[data-ddl-detail]');
+    if (det) { ddlToggleDetail(det); return; }
+    const ig = e.target.closest('[data-ddl-ignore]');
+    if (ig) { ddlSetIgnored(ig.getAttribute('data-ddl-ignore'), true); return; }
+    const un = e.target.closest('[data-ddl-restore]');
+    if (un) { ddlSetIgnored(un.getAttribute('data-ddl-restore'), false); return; }
+    /* 整行点击 = 打开任务页；点链接与图标按钮不触发 */
+    const row = e.target.closest('.ddl-row');
+    if (row && !e.target.closest('a') && !e.target.closest('button')) {
+      const url = row.getAttribute('data-url');
+      if (url) window.open(url, '_blank', 'noopener');
+    }
+  }
+
   function refreshDdlNativeUi() {
-    const has = nativeHas('ddlAvailable') && !!nativeCall('ddlAvailable');
+    const has = ddlHasNative();
     if (els.ddlNativeRow) els.ddlNativeRow.hidden = !has;
     if (els.ddlNativeActions) els.ddlNativeActions.hidden = !has;
-    /* 校园账号（学号 + 密码）跟内核一起显隐；没原生桥（浏览器 / 旧 APK）就一直藏着 */
+    /* 校园账号（学号 + 密码）跟内核一起显隐；没原生桥（浏览器 / 旧 APK）只留网页版入口 */
     if (els.ddlAccountRow) els.ddlAccountRow.hidden = !has;
     if (els.ddlAccountActions) els.ddlAccountActions.hidden = !has;
     if (els.ddlAccountHint) els.ddlAccountHint.hidden = !has;
-    if (!has) return;
-    let st = null;
-    const raw = nativeCall('ddlStatus');
-    if (typeof raw === 'string' && raw) {
-      try { st = JSON.parse(raw); } catch (e) { st = null; }
-    } else if (raw && typeof raw === 'object') {
-      st = raw;
-    }
+    if (els.ddlWebFallback) els.ddlWebFallback.hidden = has;
+    const st = ddlStatusNow();
     renderDdlNativeStatus(st);
     syncDdlCredsUi();
+    renderDdlMeta();
   }
 
   /* 原生 → JS 回调（原生用 evaluateJavascript 直接调用；网页版没人调也不会报错） */
@@ -2624,7 +3247,11 @@
       showToast('延河 DDL 数据异常');
       return;
     }
+    /* 先落进 store（提醒、小组件靠它），再渲染速查页 */
     applyYanhektData(d, { silent: false });
+    ddlRefreshIdle();
+    ddlLoginForced = null;
+    renderDdlPage(d);
     refreshDdlNativeUi();
   };
 
@@ -2634,6 +3261,7 @@
     ddlCodeSubmitLoading(false);
     ddlLoginRestore();
     showToast('延河 DDL：' + (msg || '同步失败'));
+    ddlRefreshIdle();
     refreshDdlNativeUi();
   };
 
@@ -2644,7 +3272,13 @@
   };
 
   window.__dayflowDdlStatus = function (json) {
-    try { renderDdlNativeStatus(JSON.parse(json)); } catch (e) { /* 推送坏了就算了 */ }
+    let st = null;
+    try { st = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { st = null; }
+    if (st && typeof st === 'object') ddlStatusData = st;
+    renderDdlNativeStatus(ddlStatusData);
+    /* 还在抓就只更新按钮/数据截至，抓完才解锁 */
+    if (!ddlStatusData || !ddlStatusData.refreshing) ddlRefreshIdle();
+    else renderDdlMeta();
   };
 
   /* ------------------------------------------------------------------ */
@@ -2652,7 +3286,7 @@
   /* ------------------------------------------------------------------ */
 
   /* 没存凭据时的默认说明文案；存了凭据会换成「已保存学号 …」 */
-  const DDL_ACCOUNT_HINT = '学号密码只用本机系统密钥加密保存，用于自动续期；不上传、不写日志。智慧树仍需网页登录。';
+  const DDL_ACCOUNT_HINT = '学号密码只用本机系统密钥加密保存，用于自动续期；不上传。';
   const DDL_LOGIN_TIMEOUT = 45000;
 
   /* 正在登录的按钮 / 45 秒兜底计时器 / 验证码面板等着的 login_id */
@@ -2813,6 +3447,7 @@
     hideDdlCode();
     ddlCodeSubmitLoading(false);
     ddlLoginRestore();
+    ddlLoginForced = null;
     showToast((src ? ddlSourceName(src) : '校园账号') + '登录成功');
     refreshDdlNativeUi();
   };
@@ -4682,7 +5317,14 @@
     els.foldBtn.addEventListener('click', () => setFolded(!state.folded));
     els.tabCalendar.addEventListener('click', () => setMobileView('calendar'));
     els.tabFeatures.addEventListener('click', () => setMobileView('features'));
+    if (els.tabDdl) els.tabDdl.addEventListener('click', () => setMobileView('ddl'));
     els.tabAgent.addEventListener('click', () => setMobileView('agent'));
+    /* DDL 速查页：标题行按钮 + 整页事件委托（筛选/折叠/详情/忽略/整行打开） */
+    if (els.ddlRefreshBtn) els.ddlRefreshBtn.addEventListener('click', () => ddlRefresh(false));
+    if (els.ddlDeepBtn) els.ddlDeepBtn.addEventListener('click', () => ddlRefresh(true));
+    if (els.ddlReloginBtn) els.ddlReloginBtn.addEventListener('click', ddlGoLogin);
+    if (els.ddlLoginToggle) els.ddlLoginToggle.addEventListener('click', ddlToggleLogin);
+    if (els.ddlPage) els.ddlPage.addEventListener('click', onDdlPageClick);
     els.featuresBtn.addEventListener('click', () => {
       setMobileView(state.mobileView === 'features' ? 'calendar' : 'features');
     });
@@ -5023,6 +5665,10 @@
 
   window.__dayflowOpenEvent = openEventById;
   window.__dayflowHandleBack = function () {
+    if (document.body.classList.contains('view-ddl')) {
+      setMobileView('calendar');
+      return true;
+    }
     if (document.body.classList.contains('view-features')) {
       setMobileView('calendar');
       return true;

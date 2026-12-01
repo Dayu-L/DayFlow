@@ -2,19 +2,19 @@
 
 ## 完整版
 
-APK 位置：`../DayFlow-1.28.1.apk`
+APK 位置：`../DayFlow-1.29.0.apk`
 
 SHA-256：
 
 ```
-c3fb7b429e7db1a769404cf71091b842eca0d0d5fa448f343a9065e2605c8f80
+13b053650af39a3e8ec617613981f29eba64654fa936bd5c93cf6710a747b9e7
 ```
 
 - 包名：`com.dayflow.app`
-- 版本：1.28.1（versionCode 70）
+- 版本：1.29.0（versionCode 71）
 - minSdk：24（Android 7.0）
 - targetSdk：34
-- 体积：6,850,526 字节（约 6.5 MB；比纯 WebView 版多出内置 DDL 内核的 arm64-v8a + x86_64 两份二进制）
+- 体积：6,858,718 字节（约 6.5 MB；比纯 WebView 版多出内置 DDL 内核的 arm64-v8a + x86_64 两份二进制）
 - 签名：正式 release key（`keystore/dayflow-release.jks`），证书 SHA-256 `bcb751958397d8c157b0c7f682795b1e7b7b2015c8afd6dd3ef418be4ef11298`，可直接覆盖升级已发布版本
 
 ## 内置 DDL 内核
@@ -34,7 +34,7 @@ c3fb7b429e7db1a769404cf71091b842eca0d0d5fa448f343a9065e2605c8f80
 ```powershell
 $env:DAYFLOW_STORE_PASS = '签名密码'
 $env:DAYFLOW_KEY_PASS   = 'key 密码'
-pwsh -File android/build-apk.ps1 -Keystore .\android\keystore\ddl-test.jks -Dist .\DayFlow-1.28.1-ddl-test.apk
+pwsh -File android/build-apk.ps1 -Keystore .\android\keystore\ddl-test.jks -Dist .\DayFlow-1.29.0.apk
 ```
 
 ### 正式签名（覆盖安装已发布版本）

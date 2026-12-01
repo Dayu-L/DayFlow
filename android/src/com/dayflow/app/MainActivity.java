@@ -271,6 +271,16 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** 忽略 / 取消忽略一个任务（key 形如 "<zy>#<id>"）。 */
+        @JavascriptInterface
+        public void ddlIgnore(final String key, final boolean ignored) {
+            runOnUiThread(() -> {
+                if (ddl != null) {
+                    ddl.setIgnored(key, ignored);
+                }
+            });
+        }
+
         /** 清除某一路登录（'eclass' / 'aita' / 'zhs'）。 */
         /** 学号+密码登录（source: eclass / aita）；可能回调 __dayflowDdlLoginPending 要求验证码。 */
         @JavascriptInterface
