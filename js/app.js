@@ -211,6 +211,8 @@
       'timetableBtn', 'timetableDialog', 'periodList', 'periodEmpty', 'periodAdd',
       'periodTemplate', 'periodClear', 'periodSave', 'periodHint', 'semesterStart', 'semesterHint',
       'sYanhektUrl', 'yanhektSyncBtn',
+      'ddlNativeRow', 'ddlNativeStatus', 'ddlNativeActions',
+      'ddlLoginEclass', 'ddlLoginAita', 'ddlLoginZhs', 'ddlClearBtn',
       'calendar', 'foldBtn', 'tabCalendar', 'tabFeatures', 'tabAgent',
       'featuresBtn', 'featuresBackBtn', 'featuresPage', 'featureTasksCount',
       'featureDdlCount',
@@ -2382,6 +2384,21 @@
 
   var YANHEKT_DEFAULT = 'https://ddltuisong.vercel.app/ddls.json';
 
+  /* 本机内核的三个数据源，顺序就是设置页里按钮的顺序 */
+  const DDL_SOURCES = [
+    { id: 'eclass', name: '乐学' },
+    { id: 'aita', name: '延河' },
+    { id: 'zhs', name: '智慧树' }
+  ];
+
+  /* 最近一次拿到数据的 counts，用来在设置页显示「未完成 N 项」 */
+  let ddlLastCounts = null;
+
+  function ddlSourceName(src) {
+    const hit = DDL_SOURCES.filter((x) => x.id === src)[0];
+    return hit ? hit.name : String(src || '');
+  }
+
   function yanhektUrl() {
     return (localStorage.getItem('dayflow.yanhektUrl') || '').trim() || YANHEKT_DEFAULT;
   }
@@ -2393,7 +2410,94 @@
     return /\.json$/i.test(b) ? b : b + '/api/data';
   }
 
+  /* 消费一份 DDL 数据：云端 ddls.json 与内核 /v1/view 是同一套形状，共用这一份逻辑。
+     opts.silent=true 时只在真有变化时弹提示（后台同步用，网页版语义不变）。 */
+  function applyYanhektData(d, opts) {
+    const silent = !!(opts && opts.silent);
+    if (!d || typeof d !== 'object') return { added: 0, doneN: 0 };
+    ddlLastCounts = d.counts || ddlLastCounts;
+    const buckets = ['missed', 'urgent', 'week', 'later', 'unknown'];
+    const exists = {};
+    store.ddls.forEach((x) => { exists[x.date + '|' + x.title] = true; });
+
+    const rowTitle = (row) =>
+      String(row.course || '').trim() + ' · ' + String(row.title || '').trim();
+    const rowWhen = (row) => {
+      const end = String(row.end || '');
+      if (end.length < 16) return null;
+      // 云端与内核（RFC3339，带时区）前 10 位日期、11-16 位时分位置一致，不用分开处理
+      return { date: end.slice(0, 10), time: end.slice(11, 16) };
+    };
+
+    let added = 0, doneN = 0;
+    buckets.forEach((bk) => {
+      (d[bk] || []).forEach((row) => {
+        if (row.done || row.no_need) return;
+        const when = rowWhen(row), title = rowTitle(row);
+        if (!when || !title || title === ' · ') return;
+        if (exists[when.date + '|' + title]) return;
+        exists[when.date + '|' + title] = true;
+        // note = 作业链接 + 老师说明（desc），详情拆开显示
+        const url = row.url || '';
+        const desc = String(row.desc || '').trim();
+        const note = desc ? (url ? url + '\n\n' + desc : desc) : url;
+        store.addDdl({
+          title, date: when.date, time: when.time,
+          note: note, source: 'yanhekt'
+        });
+        added++;
+      });
+    });
+
+    const doneKeys = {};
+    const collectDone = (row) => {
+      const when = rowWhen(row);
+      if (when) doneKeys[when.date + '|' + rowTitle(row)] = true;
+    };
+    (d.done || []).forEach(collectDone);
+    buckets.forEach((bk) => {
+      (d[bk] || []).forEach((row) => {
+        if (row.done || row.no_need) collectDone(row);
+      });
+    });
+    store.ddls.forEach((x) => {
+      if (!x.done && doneKeys[x.date + '|' + x.title]) {
+        store.updateDdl(x.id, { done: true });
+        doneN++;
+      }
+    });
+
+    (d.closes || []).forEach((c) => {
+      if (c.passed) return;
+      const date = String(c.end || '').slice(0, 10);
+      const title = '关课 · ' + String(c.title || '').trim();
+      if (!date || !title || exists[date + '|' + title]) return;
+      exists[date + '|' + title] = true;
+      store.addDdl({ title, date, time: '23:59', note: '课程关闭', source: 'yanhekt' });
+      added++;
+    });
+
+    if (added || doneN) {
+      renderDdlList();
+      syncReminders();
+      syncWidget();
+      try { if (window.DayFlowNative && window.DayFlowNative.publishSync) window.DayFlowNative.publishSync(); } catch (e) { /* 桥不在就算了 */ }
+    }
+    if (!silent || added || doneN) {
+      showToast(added === 0 && doneN === 0
+        ? '延河没有新任务'
+        : '延河 DDL：新增 ' + added + ' 条' + (doneN ? '，勾掉 ' + doneN + ' 条已交' : ''));
+    }
+    return { added: added, doneN: doneN };
+  }
+
   function syncYanhekt(silent) {
+    /* APK 里带内核时走本机 Go 子进程（结果由 __dayflowDdl 回调回来），不再依赖电脑 / 云端 */
+    if (nativeHas('ddlSync') && nativeCall('ddlAvailable')) {
+      if (!silent) showToast('正在同步（本机内核）…');
+      nativeCall('ddlSync', [false]);
+      return;
+    }
     const base = yanhektUrl();
     if (!base) {
       if (!silent) showToast('先填延河数据源地址（云端 ddls.json 或 http://电脑IP:8765）');
@@ -2405,79 +2509,7 @@
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
-      .then((d) => {
-        const buckets = ['missed', 'urgent', 'week', 'later', 'unknown'];
-        const exists = {};
-        store.ddls.forEach((x) => { exists[x.date + '|' + x.title] = true; });
-
-        const rowTitle = (row) =>
-          String(row.course || '').trim() + ' · ' + String(row.title || '').trim();
-        const rowWhen = (row) => {
-          const end = String(row.end || '');
-          if (end.length < 16) return null;
-          return { date: end.slice(0, 10), time: end.slice(11, 16) };
-        };
-
-        let added = 0, doneN = 0;
-        buckets.forEach((bk) => {
-          (d[bk] || []).forEach((row) => {
-            if (row.done || row.no_need) return;
-            const when = rowWhen(row), title = rowTitle(row);
-            if (!when || !title || title === ' · ') return;
-            if (exists[when.date + '|' + title]) return;
-            exists[when.date + '|' + title] = true;
-            // note = 作业链接 + 老师说明（desc），详情拆开显示
-            const url = row.url || '';
-            const desc = String(row.desc || '').trim();
-            const note = desc ? (url ? url + '\n\n' + desc : desc) : url;
-            store.addDdl({
-              title, date: when.date, time: when.time,
-              note: note, source: 'yanhekt'
-            });
-            added++;
-          });
-        });
-
-        const doneKeys = {};
-        const collectDone = (row) => {
-          const when = rowWhen(row);
-          if (when) doneKeys[when.date + '|' + rowTitle(row)] = true;
-        };
-        (d.done || []).forEach(collectDone);
-        buckets.forEach((bk) => {
-          (d[bk] || []).forEach((row) => {
-            if (row.done || row.no_need) collectDone(row);
-          });
-        });
-        store.ddls.forEach((x) => {
-          if (!x.done && doneKeys[x.date + '|' + x.title]) {
-            store.updateDdl(x.id, { done: true });
-            doneN++;
-          }
-        });
-
-        (d.closes || []).forEach((c) => {
-          if (c.passed) return;
-          const date = String(c.end || '').slice(0, 10);
-          const title = '关课 · ' + String(c.title || '').trim();
-          if (!date || !title || exists[date + '|' + title]) return;
-          exists[date + '|' + title] = true;
-          store.addDdl({ title, date, time: '23:59', note: '课程关闭', source: 'yanhekt' });
-          added++;
-        });
-
-        if (added || doneN) {
-          renderDdlList();
-          syncReminders();
-          syncWidget();
-          try { if (window.DayFlowNative && window.DayFlowNative.publishSync) window.DayFlowNative.publishSync(); } catch (e) { /* 桥不在就算了 */ }
-        }
-        if (!silent || added || doneN) {
-          showToast(added === 0 && doneN === 0
-            ? '延河没有新任务'
-            : '延河 DDL：新增 ' + added + ' 条' + (doneN ? '，勾掉 ' + doneN + ' 条已交' : ''));
-        }
-      })
+      .then((d) => applyYanhektData(d, { silent: silent }))
       .catch((e) => {
         if (!silent) showToast('连不上延河服务：' + (e && e.message ? e.message : '网络错误'));
       });
@@ -2485,13 +2517,122 @@
 
   function maybeSyncYanhekt() {
     try {
-      if (!yanhektUrl()) return;
+      const hasNative = nativeHas('ddlSync') && nativeCall('ddlAvailable');
+      if (!hasNative && !yanhektUrl()) return;
       const last = +(localStorage.getItem('dayflow.yanhektLast') || 0);
       if (Date.now() - last < 6 * 3600e3) return;
       localStorage.setItem('dayflow.yanhektLast', String(Date.now()));
-      syncYanhekt(true);
+      // 有内核就让它自己后台深扫（拉起登录页 / 预热），没内核还是拉网络数据
+      if (hasNative) nativeCall('ddlSync', [true]);
+      else syncYanhekt(true);
     } catch (e) { /* 静默 */ }
   }
+
+  /* ------------------------------------------------------------------ */
+  /* 本机内核（Go 子进程 + stdio JSON-RPC）的设置页展示                   */
+  /* ------------------------------------------------------------------ */
+
+  /* RFC3339 → 「09:12」/「12-01 09:12」这种短标注 */
+  function ddlStamp(iso) {
+    const s = String(iso || '').trim();
+    if (!s) return '';
+    const dt = new Date(s);
+    if (!dt || Number.isNaN(dt.getTime())) return s.length >= 16 ? s.slice(11, 16) : s;
+    const hhmm = U.pad(dt.getHours()) + ':' + U.pad(dt.getMinutes());
+    if (U.ymd(dt) === U.todayStr()) return hhmm;
+    return (dt.getMonth() + 1) + '-' + dt.getDate() + ' ' + hhmm;
+  }
+
+  /* sources[x].why 里挑一句短提示，太长的原话不占行宽 */
+  function ddlSourceHint(why) {
+    const w = String(why || '').trim();
+    if (!w) return '未检查';
+    if (w.indexOf('未登录') >= 0) return '未登录';
+    if (w.indexOf('JS') >= 0 || w.indexOf('桥') >= 0) return '需重装内核';
+    if (w.indexOf('预热') >= 0) return '预热中';
+    if (w.indexOf('超时') >= 0) return '超时';
+    return w.length > 12 ? w.slice(0, 12) + '…' : w;
+  }
+
+  /* 状态 JSON → 「本机内核 · 乐学 已登录 · 延河 未登录 · 上次 09:12 · 未完成 5 项」 */
+  function renderDdlNativeStatus(st) {
+    if (!els.ddlNativeStatus) return;
+    if (!st || typeof st !== 'object') {
+      els.ddlNativeStatus.textContent = '本机内核 · 状态未知';
+      els.ddlNativeStatus.title = '';
+      return;
+    }
+    const sources = st.sources || {};
+    const sessions = st.sessions || [];
+    const parts = ['本机内核'];
+    const whys = [];
+    DDL_SOURCES.forEach((src) => {
+      const info = sources[src.id] || {};
+      const saved = sessions.filter((x) => x && x.source === src.id)[0];
+      if (info.ok) {
+        parts.push(src.name + ' 已登录');
+      } else {
+        const why = String(info.why || '').trim() || (saved ? '已存 Cookie 但上次检查没过' : '未登录');
+        parts.push(src.name + ' ' + ddlSourceHint(why));
+        whys.push(src.name + '：' + why);
+      }
+    });
+    if (st.refreshing) {
+      parts.push('同步中');
+    } else {
+      const stamp = ddlStamp(st.last_refresh);
+      if (stamp) parts.push('上次 ' + stamp);
+    }
+    if (ddlLastCounts && typeof ddlLastCounts.unfinished === 'number') {
+      parts.push('未完成 ' + ddlLastCounts.unfinished + ' 项');
+    }
+    const err = String(st.last_error || '').trim();
+    if (err) parts.push(err.length > 14 ? err.slice(0, 14) + '…' : err);
+    els.ddlNativeStatus.textContent = parts.join(' · ');
+    els.ddlNativeStatus.title = whys.join('\n');
+  }
+
+  function refreshDdlNativeUi() {
+    const has = nativeHas('ddlAvailable') && !!nativeCall('ddlAvailable');
+    if (els.ddlNativeRow) els.ddlNativeRow.hidden = !has;
+    if (els.ddlNativeActions) els.ddlNativeActions.hidden = !has;
+    if (!has) return;
+    let st = null;
+    const raw = nativeCall('ddlStatus');
+    if (typeof raw === 'string' && raw) {
+      try { st = JSON.parse(raw); } catch (e) { st = null; }
+    } else if (raw && typeof raw === 'object') {
+      st = raw;
+    }
+    renderDdlNativeStatus(st);
+  }
+
+  /* 原生 → JS 回调（原生用 evaluateJavascript 直接调用；网页版没人调也不会报错） */
+  window.__dayflowDdl = function (json) {
+    let d = null;
+    try { d = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { d = null; }
+    if (!d || typeof d !== 'object') {
+      showToast('延河 DDL 数据异常');
+      return;
+    }
+    applyYanhektData(d, { silent: false });
+    refreshDdlNativeUi();
+  };
+
+  window.__dayflowDdlError = function (msg) {
+    showToast('延河 DDL：' + (msg || '同步失败'));
+    refreshDdlNativeUi();
+  };
+
+  window.__dayflowDdlLogin = function (src) {
+    // 原生侧导入 Cookie 后会自己接着跑一次同步（避免这里再排一次重复刷新）
+    showToast(ddlSourceName(src) + '登录已保存');
+    refreshDdlNativeUi();
+  };
+
+  window.__dayflowDdlStatus = function (json) {
+    try { renderDdlNativeStatus(JSON.parse(json)); } catch (e) { /* 推送坏了就算了 */ }
+  };
 
   /* ------------------------------------------------------------------ */
   /* 每日简报                                                           */
@@ -3456,6 +3597,7 @@
     els.sModel.value = s.model || '';
     els.sApiKey.value = s.apiKey || '';
     els.sYanhektUrl.value = localStorage.getItem('dayflow.yanhektUrl') || '';
+    refreshDdlNativeUi();
     els.sApiKey.classList.remove('is-revealed');
     updateTimetableStatus();
     renderSnapshots();
@@ -4512,6 +4654,34 @@
       localStorage.setItem('dayflow.yanhektUrl', els.sYanhektUrl.value.trim());
       syncYanhekt(false);
     });
+    // 本机内核：三路登录 + 清登录
+    [
+      ['ddlLoginEclass', 'eclass'],
+      ['ddlLoginAita', 'aita'],
+      ['ddlLoginZhs', 'zhs']
+    ].forEach((pair) => {
+      const btn = els[pair[0]];
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        if (!nativeHas('ddlLogin')) {
+          showToast('网页版没有本机内核，登录要到安卓 App 里做');
+          return;
+        }
+        showToast('正在打开' + ddlSourceName(pair[1]) + '登录页…');
+        nativeCall('ddlLogin', [pair[1]]);
+      });
+    });
+    if (els.ddlClearBtn) {
+      els.ddlClearBtn.addEventListener('click', () => {
+        if (!nativeHas('ddlClear')) {
+          showToast('网页版没有本机内核');
+          return;
+        }
+        DDL_SOURCES.forEach((src) => nativeCall('ddlClear', [src.id]));
+        showToast('已清除三路登录');
+        refreshDdlNativeUi();
+      });
+    }
     els.periodAdd.addEventListener('click', addPeriod);
     els.periodTemplate.addEventListener('click', fillPeriodTemplate);
     els.periodClear.addEventListener('click', clearPeriods);

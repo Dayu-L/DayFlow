@@ -166,6 +166,15 @@ Android 手机：装根目录的 `DayFlow-1.27.0.apk`。原生壳说明和签名
 - 「DDL」按钮上显示未完成数量；有逾期时会加深提示
 - 已完成 DDL 仍然保留在时间轴上，但会变淡并划掉
 
+#### 从学校平台同步（APK 1.28.0+）
+
+- APK 里内置了一个纯 Go 的内核（`android/lib/<abi>/libktdld.so`，以子进程运行），装好就能在手机上直接抓取，不再依赖电脑巡检或云端 `ddls.json`
+- 设置页 →「延河课堂 DDL」下方会出现「乐学登录 / 延河登录 / 智慧树登录」：点开在 App 内完成网页登录（扫码 / 验证码 / 统一身份认证），点「完成」后 App 把 Cookie 交给内核，随后自动同步一次
+- 之后每次「同步 DDL」都由手机自己刷新：乐学待办是必选，延河课堂（课程关闭时间）与智慧树（共享课 / 智慧课程）可选；任何一路失败只跳过该路，不清空已有 DDL
+- 同步结果沿用原有规则合并：新任务按截止时间落位、已完成的自动勾掉、课程关闭时间生成「关课」条目，并同步到提醒与桌面小组件
+- 没有内置内核的旧 APK / 网页版仍然走原来的网络数据源（云端或 `http://电脑IP:8765`），同一个入口自动判断
+- 内核源码在独立仓库 [`yanhektddl-android`](../yanhektddl-android)；`android/build-apk.ps1` 负责交叉编译内核并调用 `android/build.sh` 打包
+
 ### 今日收尾 / 顺延
 
 - 时间轴上方的「顺延」按钮打开收尾面板，列出当前日期没完成的日程
@@ -369,7 +378,9 @@ DayFlow/
     ├── build.sh        一键构建 APK
     ├── assets/www/     构建时从 Web 版复制
     ├── res/            图标、主题、颜色
-    ├── src/            MainActivity、提醒调度、开机重排
+    ├── src/            MainActivity、提醒调度、开机重排、DdlHub（内置 DDL 内核）
+    ├── lib/            交叉编译的内核 libktdld.so（构建产物，不入库）
+    ├── build-apk.ps1   交叉编译内核 → 调 WSL 打包
     ├── keystore/       签名密钥（保留）
     └── README.md       APK 构建与签名说明
 ```
@@ -399,12 +410,13 @@ DayFlow/
 ### 完整版
 
 ```
-DayFlow-1.27.0.apk
+DayFlow-1.28.0-ddl-test.apk
 ```
 
-- 包名 `com.dayflow.app`，版本 1.27.0（versionCode 68）
-- 体积：210,771 字节（约 206 KB）
-- SHA-256：`3e20d5eda533f147f6c808dff772c964f90c93907a8da1c6f481f927c8dc2191`
+- 包名 `com.dayflow.app`，版本 1.28.0（versionCode 69）
+- 体积：6,764,510 字节（约 6.5 MB，多出来的是内置 DDL 内核：arm64-v8a + x86_64）
+- SHA-256：`34356861e790a01723fa347679a550bf122817ae176b86c4740d2e86c919fba0`
+- **这一版用测试密钥签名**（`android/keystore/ddl-test.jks`），用于验证内置内核；覆盖安装正式版需要用自己的 release 密钥重签（`DAYFLOW_STORE_PASS` / `DAYFLOW_KEY_PASS`）
 - Android 7.0+（minSdk 24），targetSdk 34
 - 离线可用；包含 Agent、时间轴、选中 / 调整、缩略模式、月历、课表节次、批量处理、移动端分页、任务收件箱、DDL 截止事项、专注、简报 / 复盘、日程分享等全部 Web 功能
 - 原生壳：`android/`，包含 `MainActivity`、提醒调度、开机重排、图标、签名密钥和 `build.sh`

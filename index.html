@@ -670,7 +670,16 @@
       <span>延河课堂 DDL · <input id="sYanhektUrl" placeholder="留空即用云端 ddls.json" autocomplete="off" spellcheck="false" style="width:190px;max-width:42vw;font-size:12px;padding:4px 8px;border:1px solid rgba(128,128,128,.4);border-radius:8px;background:transparent;color:inherit;"></span>
       <button type="button" class="text-btn accent" id="yanhektSyncBtn">同步 DDL</button>
     </div>
-    <p class="field-hint">默认从云端拉（PC 巡检完自动更新），不用填地址；想走局域网直连再填 http://电脑IP:8765。</p>
+    <div class="settings-extra" id="ddlNativeRow" hidden>
+      <span id="ddlNativeStatus">本机内核 · 未启动</span>
+    </div>
+    <div class="settings-actions" id="ddlNativeActions" hidden>
+      <button type="button" class="text-btn" id="ddlLoginEclass">乐学登录</button>
+      <button type="button" class="text-btn" id="ddlLoginAita">延河登录</button>
+      <button type="button" class="text-btn" id="ddlLoginZhs">智慧树登录</button>
+      <button type="button" class="text-btn" id="ddlClearBtn">清除登录</button>
+    </div>
+    <p class="field-hint">默认从云端拉（PC 巡检完自动更新），不用填地址；想走局域网直连再填 http://电脑IP:8765。装了新的安卓版后，会直接用手机内核抓取，不再依赖电脑。</p>
 
     <div class="settings-section">
       <div class="settings-section-head">

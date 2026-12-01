@@ -23,7 +23,7 @@ TARGET_SDK="34"
 : "${DAYFLOW_KEY_PASS:?请先设置环境变量 DAYFLOW_KEY_PASS（签名密码，不写入仓库）}"
 STORE_PASS="$DAYFLOW_STORE_PASS"
 KEY_PASS="$DAYFLOW_KEY_PASS"
-KEYSTORE="$ROOT/keystore/dayflow-release.jks"
+KEYSTORE="${KEYSTORE:-$ROOT/keystore/dayflow-release.jks}"
 DIST="${DIST:-$SOURCE_ROOT/DayFlow-$VERSION_NAME.apk}"
 
 if [ ! -x "$JAVA_HOME/bin/javac" ]; then
@@ -42,6 +42,20 @@ rm -rf "$ROOT/assets/www"
 mkdir -p "$ROOT/assets/www"
 cp "$SOURCE_ROOT/index.html" "$ROOT/assets/www/"
 cp -R "$SOURCE_ROOT/assets" "$SOURCE_ROOT/js" "$ROOT/assets/www/"
+
+# 本机内核（可选）：android/lib/<abi>/libktdld.so 由 build-apk.ps1 交叉编译后放这里。
+# 没有内核也能打包，App 里的 DDL 会回退到原来的网络数据源。
+LIBS=()
+for abi in arm64-v8a x86_64 armeabi-v7a; do
+  if [ -f "$ROOT/lib/$abi/libktdld.so" ]; then
+    LIBS+=("$abi")
+  fi
+done
+if [ ${#LIBS[@]} -gt 0 ]; then
+  echo "打包内核 ABI: ${LIBS[*]}"
+else
+  echo "⚠ 未找到内核二进制（android/lib/*/libktdld.so），DDL 将回退到网络数据源"
+fi
 
 rm -rf "$OUT"
 mkdir -p "$OUT/compiled" "$OUT/classes" "$OUT/dex" "$OUT/gen"
@@ -69,14 +83,20 @@ javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
 "$BUILD_TOOLS/d8" --lib "$PLATFORM/android.jar" --min-api "$MIN_SDK" \
   --output "$OUT/dex" "$OUT"/classes/com/dayflow/app/*.class
 
-python3 - "$OUT" <<'PY'
+python3 - "$OUT" "$ROOT" <<'PY'
 import os, shutil, sys, zipfile
-out = sys.argv[1]
+out, root = sys.argv[1], sys.argv[2]
 base = os.path.join(out, 'base.apk')
 withdex = os.path.join(out, 'base-with-dex.apk')
 shutil.copyfile(base, withdex)
 with zipfile.ZipFile(withdex, 'a', zipfile.ZIP_DEFLATED) as z:
     z.write(os.path.join(out, 'dex', 'classes.dex'), 'classes.dex')
+    # 内核可执行文件按 ABI 放进 lib/，安装时会解压到 nativeLibraryDir（系统目录，
+    # 允许 exec；extractNativeLibs=true 见 AndroidManifest）。
+    for abi in ('arm64-v8a', 'x86_64', 'armeabi-v7a'):
+        p = os.path.join(root, 'lib', abi, 'libktdld.so')
+        if os.path.exists(p):
+            z.write(p, 'lib/%s/libktdld.so' % abi)
 PY
 
 "$BUILD_TOOLS/zipalign" -f 4 "$OUT/base-with-dex.apk" "$OUT/aligned.apk"

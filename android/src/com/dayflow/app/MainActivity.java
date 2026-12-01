@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 1005;
 
     private WebView webView;
+    /** 延河 DDL 本机内核（Go 子进程 + stdio JSON-RPC），见 DdlHub。 */
+    private DdlHub ddl;
     private boolean fallbackUsed = false;
     private String pendingContent;
     private String pendingMime;
@@ -117,6 +119,7 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new DialogChromeClient());
 
         setContentView(webView);
+        ddl = new DdlHub(this, webView);
         webView.loadUrl("https://" + HOST + "/index.html");
     }
 
@@ -228,6 +231,58 @@ public class MainActivity extends Activity {
     }
 
     private class NativeBridge {
+        // ---------------------------------------------------------- 延河 DDL 内核
+        // 前端只读缓存（ddlStatus/ddlView 立即返回），真正的抓取在后台线程，
+        // 完成后由 DdlHub 注入 window.__dayflowDdl / __dayflowDdlError。
+
+        /** 本机 APK 是否带内核（旧安装包没有，前端据此决定是否走网络）。 */
+        @JavascriptInterface
+        public boolean ddlAvailable() {
+            return ddl != null && ddl.available();
+        }
+
+        @JavascriptInterface
+        public String ddlStatus() {
+            return ddl == null ? "{\"available\":false}" : ddl.statusJson();
+        }
+
+        @JavascriptInterface
+        public String ddlView() {
+            return ddl == null ? "" : ddl.viewJson();
+        }
+
+        /** 异步同步；完成时回调 window.__dayflowDdl(json)。 */
+        @JavascriptInterface
+        public void ddlSync(final boolean deep) {
+            runOnUiThread(() -> {
+                if (ddl != null) {
+                    ddl.requestSync(deep);
+                }
+            });
+        }
+
+        /** 打开登录页（eclass / aita / zhs）；关闭后自动导入 Cookie 并同步。 */
+        @JavascriptInterface
+        public void ddlLogin(final String source) {
+            runOnUiThread(() -> {
+                if (ddl != null) {
+                    ddl.login(source);
+                }
+            });
+        }
+
+        /** 清除某一路登录（'eclass' / 'aita' / 'zhs'）。 */
+        @JavascriptInterface
+        public void ddlClear(final String source) {
+            runOnUiThread(() -> {
+                if (ddl != null) {
+                    ddl.clearSession(source);
+                }
+            });
+        }
+
+        // ---------------------------------------------------------- 语音与系统
+
         /** WebView 里没有 Web Speech API：语音走系统识别，结果回调给 window.__dayflowVoice。 */
         @JavascriptInterface
         public void startVoice() {
@@ -362,6 +417,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == DdlHub.REQ_LOGIN) {
+            if (ddl != null && resultCode == RESULT_OK) {
+                ddl.onLoginResult();
+            }
+            return;
+        }
 
         if (requestCode == REQ_FILE_CHOOSER) {
             if (filePathCallback != null) {
@@ -711,6 +773,10 @@ public class MainActivity extends Activity {
             } catch (Throwable ignored) {
             }
             speech = null;
+        }
+        if (ddl != null) {
+            ddl.close();
+            ddl = null;
         }
         if (webView != null) {
             webView.destroy();

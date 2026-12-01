@@ -10,6 +10,8 @@ android/keystore/
 # ---------------------------------------------------------------
 android/build/
 android/assets/www/
+# 交叉编译出来的内核二进制（由 android/build-apk.ps1 生成，不入库）
+android/lib/
 release/
 *.apk
 *.idsig
