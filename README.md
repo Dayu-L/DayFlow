@@ -421,12 +421,12 @@ DayFlow/
 ### 完整版
 
 ```
-DayFlow-1.29.6.apk
+DayFlow-1.29.7.apk
 ```
 
-- 包名 `com.dayflow.app`，版本 1.29.6（versionCode 77）
-- 体积：6,866,910 字节（约 6.5 MB，多出来的是内置 DDL 内核：arm64-v8a + x86_64）
-- SHA-256：`2b6da81aabf17bcab53e45582ea04c0a70b9edae3634f4d57034c18e35b6029f`
+- 包名 `com.dayflow.app`，版本 1.29.7（versionCode 78）
+- 体积：6,871,006 字节（约 6.5 MB，多出来的是内置 DDL 内核：arm64-v8a + x86_64）
+- SHA-256：`8ec03bb83b4bc49be445ff0ac4665e29174ef1244c8535f055e01019f14fe484`
 - **正式签名**（`android/keystore/dayflow-release.jks`，证书 SHA-256 `bcb75195…f11298`），可以直接覆盖升级 1.27.0
 - Android 7.0+（minSdk 24），targetSdk 34
 - 离线可用；包含 Agent、时间轴、选中 / 调整、缩略模式、月历、课表节次、批量处理、移动端分页、任务收件箱、DDL 截止事项、专注、简报 / 复盘、日程分享等全部 Web 功能

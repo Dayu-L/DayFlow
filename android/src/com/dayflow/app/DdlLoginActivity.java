@@ -47,6 +47,8 @@ public class DdlLoginActivity extends Activity {
     private String currentUrl = "";
     /** 最近的控制台错误（页面白屏时最有用的一条线索）。 */
     private final java.util.LinkedList<String> consoleErrors = new java.util.LinkedList<String>();
+    /** 子资源（脚本/样式/字体/图片）加载失败记录：白屏最常见的原因是其中某一项。 */
+    private final java.util.LinkedList<String> subErrors = new java.util.LinkedList<String>();
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable stopTimer;
     private int lastProgress = 0;
@@ -207,7 +209,15 @@ public class DdlLoginActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request,
                                         WebResourceError error) {
-                if (request == null || !request.isForMainFrame()) {
+                if (request == null) {
+                    return;
+                }
+                if (!request.isForMainFrame()) {
+                    // 子资源失败：记下来（诊断里能看到是哪个 CDN 挂了）
+                    String u = request.getUrl() == null ? "" : request.getUrl().toString();
+                    String desc = error == null ? "" : String.valueOf(error.getDescription());
+                    rememberSub(u + " → " + desc);
+                    note("子资源失败：" + hostOf(u) + "（" + desc + "）");
                     return;
                 }
                 String desc = error == null ? "" : String.valueOf(error.getDescription());
@@ -428,7 +438,7 @@ public class DdlLoginActivity extends Activity {
     }
 
     /**
-     * 12 秒还没加载完就 stopLoading。
+     * 8 秒还没加载完就 stopLoading。
      * 校园页面常挂在第三方统计/CDN 上（智慧树会拉 126 的验证码脚本、阿里 G6、
      * three.js 背景），资源不回来时进度就永远停在 40% 左右、页面一片白；
      * 停下未完成的请求，已经拿到的 DOM/脚本通常就能正常渲染了。
@@ -445,7 +455,7 @@ public class DdlLoginActivity extends Activity {
                 }
             }
         };
-        ui.postDelayed(stopTimer, 12000);
+        ui.postDelayed(stopTimer, 8000);
     }
 
     private void disarmStopTimer() {
@@ -466,6 +476,24 @@ public class DdlLoginActivity extends Activity {
                 }
             }
         });
+    }
+
+    private void rememberSub(String line) {
+        synchronized (subErrors) {
+            if (subErrors.size() >= 8) {
+                subErrors.removeFirst();
+            }
+            subErrors.addLast(line);
+        }
+    }
+
+    private static String hostOf(String url) {
+        try {
+            String h = new java.net.URI(url).getHost();
+            return h == null ? url : h;
+        } catch (Exception e) {
+            return url;
+        }
     }
 
     private void rememberConsole(String line) {
@@ -489,6 +517,13 @@ public class DdlLoginActivity extends Activity {
         sb.append("platform=Android ").append(android.os.Build.VERSION.RELEASE)
                 .append(" / ").append(android.os.Build.MODEL).append(nl);
         sb.append("status=").append(lastStatus).append(nl);
+        sb.append("progress=").append(lastProgress).append(nl);
+        synchronized (subErrors) {
+            int i = 1;
+            for (String e : subErrors) {
+                sb.append("sub").append(i++).append("=").append(e).append(nl);
+            }
+        }
         synchronized (consoleErrors) {
             int i = 1;
             for (String e : consoleErrors) {
