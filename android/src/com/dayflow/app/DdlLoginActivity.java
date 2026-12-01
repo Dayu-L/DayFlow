@@ -45,6 +45,9 @@ public class DdlLoginActivity extends Activity {
     private ProgressBar progress;
     private String source = "eclass";
     private String currentUrl = "";
+    /** 最近的控制台错误（页面白屏时最有用的一条线索）。 */
+    private final java.util.LinkedList<String> consoleErrors = new java.util.LinkedList<String>();
+    private String lastStatus = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -99,8 +102,11 @@ public class DdlLoginActivity extends Activity {
         openExternal.setText("浏览器打开");
         openExternal.setTextSize(12);
         Button probe = new Button(this);
-        probe.setText("测联网");
+        probe.setText("诊断");
         probe.setTextSize(12);
+        Button netTest = new Button(this);
+        netTest.setText("测联网");
+        netTest.setTextSize(12);
 
         infoRow.addView(status, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -109,6 +115,8 @@ public class DdlLoginActivity extends Activity {
         infoRow.addView(openExternal, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         infoRow.addView(probe, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        infoRow.addView(netTest, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // WebView 实现与版本：白屏时第一眼就能判断是不是旧内核 / 被 ROM 换过
@@ -136,6 +144,15 @@ public class DdlLoginActivity extends Activity {
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // 某些 ROM 的「安全浏览」会把校园域名判成可疑站点直接拦下，
+        // 表现就是进度卡住、页面空白；登录页只填学校站点，关掉更稳。
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                s.setSafeBrowsingEnabled(false);
+            }
+        } catch (Throwable ignored) {
+        }
+        s.setBlockNetworkLoads(false);
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -165,8 +182,21 @@ public class DdlLoginActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 currentUrl = url;
-                note("已加载 " + shortUrl(url));
                 Log.i(TAG, "page finished: " + url);
+                // SPA 白屏的典型形态：外壳加载成功、脚本挂了、body 里什么都没有。
+                view.evaluateJavascript(
+                        "(function(){try{var b=document.body;return b?(b.innerText||'').trim().length:-1;}catch(e){return -2;}})()",
+                        new android.webkit.ValueCallback<String>() {
+                            @Override
+                            public void onReceiveValue(String value) {
+                                String v = value == null ? "" : value.replace("\"", "").trim();
+                                if ("0".equals(v)) {
+                                    note("页面已加载但内容为空（脚本执行失败，见下方错误）");
+                                } else {
+                                    note("已加载 " + shortUrl(currentUrl));
+                                }
+                            }
+                        });
             }
 
             @Override
@@ -252,8 +282,13 @@ public class DdlLoginActivity extends Activity {
 
             @Override
             public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
-                if (m != null) {
-                    Log.i(TAG, "console: " + m.message() + " @" + m.lineNumber());
+                if (m == null) {
+                    return true;
+                }
+                Log.i(TAG, "console[" + m.messageLevel() + "]: " + m.message() + " @" + m.lineNumber());
+                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                    rememberConsole(m.message() + " @" + shortUrl(m.sourceId()) + ":" + m.lineNumber());
+                    note("脚本错误：" + trim(m.message(), 60));
                 }
                 return true;
             }
@@ -301,6 +336,13 @@ public class DdlLoginActivity extends Activity {
         // 用同一个 WebView 打开一个谁都能访问的页面：能开说明是站点/证书问题，
         // 也开不了说明是 WebView 内核联网被限制（ROM 限制或内核损坏）。
         probe.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                note("正在测试 WebView 联网…");
+                web.loadUrl("https://www.baidu.com/");
+            }
+        });
+        netTest.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 note("正在测试 WebView 联网…");
@@ -382,11 +424,49 @@ public class DdlLoginActivity extends Activity {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                lastStatus = t;
                 if (status != null) {
                     status.setText(t);
                 }
             }
         });
+    }
+
+    private void rememberConsole(String line) {
+        if (line == null || line.isEmpty()) {
+            return;
+        }
+        consoleErrors.addLast(line);
+        while (consoleErrors.size() > 5) {
+            consoleErrors.removeFirst();
+        }
+    }
+
+    /** 一段可以直接粘给开发者看的现场信息。 */
+    private String diagnose() {
+        String nl = System.getProperty("line.separator");
+        StringBuilder sb = new StringBuilder();
+        sb.append("DDL 登录诊断").append(nl);
+        sb.append("source=").append(source).append(nl);
+        sb.append("url=").append(currentUrl).append(nl);
+        sb.append("engine=").append(webViewInfo()).append(nl);
+        sb.append("platform=Android ").append(android.os.Build.VERSION.RELEASE)
+                .append(" / ").append(android.os.Build.MODEL).append(nl);
+        sb.append("status=").append(lastStatus).append(nl);
+        synchronized (consoleErrors) {
+            int i = 1;
+            for (String e : consoleErrors) {
+                sb.append("console").append(i++).append("=").append(e).append(nl);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String trim(String s, int n) {
+        if (s == null) {
+            return "";
+        }
+        return s.length() <= n ? s : s.substring(0, n) + "…";
     }
 
     /** WebView 实现与版本（Android 26+ 才有 API）。 */
