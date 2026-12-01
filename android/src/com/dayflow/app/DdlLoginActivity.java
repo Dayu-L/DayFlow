@@ -98,6 +98,9 @@ public class DdlLoginActivity extends Activity {
         Button openExternal = new Button(this);
         openExternal.setText("浏览器打开");
         openExternal.setTextSize(12);
+        Button probe = new Button(this);
+        probe.setText("测联网");
+        probe.setTextSize(12);
 
         infoRow.addView(status, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -105,6 +108,15 @@ public class DdlLoginActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         infoRow.addView(openExternal, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        infoRow.addView(probe, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // WebView 实现与版本：白屏时第一眼就能判断是不是旧内核 / 被 ROM 换过
+        TextView engine = new TextView(this);
+        engine.setTextSize(10);
+        engine.setTextColor(0xFF999999);
+        engine.setPadding(dp(12), 0, dp(12), dp(2));
+        engine.setText("WebView 内核：" + webViewInfo());
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
@@ -124,7 +136,6 @@ public class DdlLoginActivity extends Activity {
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " DayFlowDDL/1");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -164,8 +175,11 @@ public class DdlLoginActivity extends Activity {
                 if (request == null || !request.isForMainFrame()) {
                     return;
                 }
-                note("加载失败：" + (error == null ? "" : error.getDescription())
-                        + "（" + shortUrl(request.getUrl() == null ? "" : request.getUrl().toString()) + "）");
+                String desc = error == null ? "" : String.valueOf(error.getDescription());
+                int code = error == null ? 0 : error.getErrorCode();
+                note("加载失败：" + desc + "（code " + code + "，"
+                        + shortUrl(request.getUrl() == null ? "" : request.getUrl().toString()) + "）"
+                        + webviewHint(code));
                 Log.w(TAG, "main frame error: " + (error == null ? "" : error.getErrorCode())
                         + " " + request.getUrl());
             }
@@ -251,6 +265,7 @@ public class DdlLoginActivity extends Activity {
 
         root.addView(bar);
         root.addView(infoRow);
+        root.addView(engine);
         root.addView(progress, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
         root.addView(web, new LinearLayout.LayoutParams(
@@ -281,6 +296,15 @@ public class DdlLoginActivity extends Activity {
             @Override
             public void onClick(View v) {
                 load();
+            }
+        });
+        // 用同一个 WebView 打开一个谁都能访问的页面：能开说明是站点/证书问题，
+        // 也开不了说明是 WebView 内核联网被限制（ROM 限制或内核损坏）。
+        probe.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                note("正在测试 WebView 联网…");
+                web.loadUrl("https://www.baidu.com/");
             }
         });
         openExternal.setOnClickListener(new View.OnClickListener() {
@@ -325,7 +349,6 @@ public class DdlLoginActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " DayFlowDDL/1");
         web = fresh;
         root.addView(fresh, idx, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -364,6 +387,46 @@ public class DdlLoginActivity extends Activity {
                 }
             }
         });
+    }
+
+    /** WebView 实现与版本（Android 26+ 才有 API）。 */
+    private static String webViewInfo() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                android.content.pm.PackageInfo pi = WebView.getCurrentWebViewPackage();
+                if (pi != null) {
+                    return pi.packageName + " " + pi.versionName;
+                }
+            }
+            return "未知（Android " + android.os.Build.VERSION.RELEASE + "）";
+        } catch (Throwable t) {
+            return "读取失败";
+        }
+    }
+
+    /**
+     * 把 WebView 的 net::ERR_* 翻成「大概率是什么问题」。
+     * 国内 ROM 会限制 WebView 进程联网、或把 WebView 换成旧内核，
+     * 这两种情况下系统浏览器正常、App 内全白，这个提示能省掉一轮猜测。
+     */
+    private static String webviewHint(int code) {
+        switch (code) {
+            case android.webkit.WebViewClient.ERROR_HOST_LOOKUP:
+                return "；域名解析失败：WebView 内核可能被限制联网（小米/OPPO 等需在系统设置里允许 Android System WebView 联网）";
+            case android.webkit.WebViewClient.ERROR_CONNECT:
+            case android.webkit.WebViewClient.ERROR_TIMEOUT:
+                return "；连接超时：校园网/VPN 未连上，或 WebView 被限流";
+            case android.webkit.WebViewClient.ERROR_FAILED_SSL_HANDSHAKE:
+                return "；TLS 握手失败：WebView 内核太旧，可在应用商店更新「Android System WebView」";
+            case android.webkit.WebViewClient.ERROR_UNSUPPORTED_SCHEME:
+            case android.webkit.WebViewClient.ERROR_BAD_URL:
+                return "；地址不支持";
+            case android.webkit.WebViewClient.ERROR_FILE_NOT_FOUND:
+            case android.webkit.WebViewClient.ERROR_FILE:
+                return "；资源不存在";
+            default:
+                return "";
+        }
     }
 
     private static String shortUrl(String url) {
