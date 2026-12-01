@@ -150,7 +150,8 @@ final class DdlCookies {
 
     static String loginPage(String source) {
         if ("eclass".equals(source)) {
-            return "https://zy-eclass.bit.edu.cn/";
+            // 直接进「我的课程」页：根路径是 SPA 壳，个别 WebView 上会白屏到登录跳转完成
+            return "https://zy-eclass.bit.edu.cn/user/index#/";
         }
         if ("aita".equals(source)) {
             return "https://aita.yanhekt.cn/education/?tenant_code=21#/home";
