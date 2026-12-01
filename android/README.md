@@ -37,6 +37,31 @@ $env:DAYFLOW_KEY_PASS   = 'key 密码'
 pwsh -File android/build-apk.ps1 -Keystore .\android\keystore\ddl-test.jks -Dist .\DayFlow-1.28.1-ddl-test.apk
 ```
 
+### 正式签名（覆盖安装已发布版本）
+
+密码不写进仓库，二选一：
+
+1) 本机一次性文件 `android/keystore/signing.properties`（`android/keystore/` 已在 `.gitignore` 里）：
+
+```properties
+storeFile=dayflow-release.jks
+storePassword=******
+keyPassword=******
+```
+
+之后：
+
+```powershell
+pwsh -File android/build-apk.ps1 -Release
+# 产出 DayFlow-1.28.1.apk，并自动校验证书指纹
+```
+
+2) 或者每次给环境变量 `DAYFLOW_STORE_PASS` / `DAYFLOW_KEY_PASS`。
+
+脚本会用 `apksigner --print-certs` 比对证书指纹（正式版 SHA-256
+`bcb751958397d8c157b0c7f682795b1e7b7b2015c8afd6dd3ef418be4ef11298`）：
+签错密钥的 APK 装不上已有版本，这一步直接给出警告。
+
 - 脚本先用 Windows 的 Go 交叉编译 `android/arm64`、`linux/amd64`（模拟器）两个内核到 `lib/<abi>/libktdld.so`，再调用 WSL 里的 `build.sh` 打包签名
 - `-SkipCore` 可以打一个不带内核的包（DDL 回退到网络数据源）
 - 账密登录走内核的 `login.start` / `login.finish`：图形验证码或短信二次验证时，内核返回

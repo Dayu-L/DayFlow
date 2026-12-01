@@ -13,17 +13,46 @@
 
 param(
     [string]$DdlRepo,
-    [string]$Version = '1.28.0',
-    [string]$VersionCode = '69',
+    [string]$Version = '1.28.1',
+    [string]$VersionCode = '70',
     [string[]]$Abis = @('arm64-v8a', 'x86_64'),
     [string]$Keystore,
     [string]$Dist,
-    [switch]$SkipCore
+    [switch]$SkipCore,
+    # 用 android/keystore/ 里的正式签名（密码读 signing.properties 或环境变量）
+    [switch]$Release,
+    # 正式签名的证书指纹：签错密钥就装不上已有版本，这里兜一道
+    [string]$ExpectedCertSha256 = 'bcb751958397d8c157b0c7f682795b1e7b7b2015c8afd6dd3ef418be4ef11298'
 )
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot                 # DayFlow/android
 $app  = Split-Path $root -Parent      # DayFlow
+
+# 签名密码来源（优先级从高到低）：
+#   1) 环境变量 DAYFLOW_STORE_PASS / DAYFLOW_KEY_PASS
+#   2) android/keystore/signing.properties（已在 .gitignore 里，永不入库）
+#      格式：
+#        storeFile=dayflow-release.jks
+#        storePassword=***
+#        keyPassword=***
+$signingProps = Join-Path $root 'keystore\signing.properties'
+if ((-not $env:DAYFLOW_STORE_PASS -or -not $env:DAYFLOW_KEY_PASS) -and (Test-Path $signingProps)) {
+    Get-Content $signingProps | ForEach-Object {
+        if ($_ -match '^\s*#') { return }
+        $kv = $_ -split '=', 2
+        if ($kv.Count -ne 2) { return }
+        switch ($kv[0].Trim()) {
+            'storePassword' { $env:DAYFLOW_STORE_PASS = $kv[1].Trim() }
+            'keyPassword'   { $env:DAYFLOW_KEY_PASS   = $kv[1].Trim() }
+            'storeFile'     { if (-not $Keystore) { $Keystore = Join-Path $root ('keystore/' + $kv[1].Trim()) } }
+        }
+    }
+}
+if ($Release) {
+    if (-not $Keystore) { $Keystore = Join-Path $root 'keystore/dayflow-release.jks' }
+    if (-not $Dist) { $Dist = Join-Path $app "DayFlow-$Version.apk" }
+}
 
 if (-not $DdlRepo) {
     $DdlRepo = Join-Path $app '..\yanhektddl-android'
@@ -141,6 +170,23 @@ finally {
     if ($link -and (Test-Path $link)) {
         # 只删联接本身，不递归进真实目录
         [System.IO.Directory]::Delete($link)
+    }
+}
+
+# ---------------- 验签：指纹对不上说明用错了密钥，装不上已发布的版本
+$apkPath = Join-Path $app $distName
+if ($ExpectedCertSha256 -and (Test-Path $apkPath)) {
+    $bt = '/mnt/c/Users/llyyt/AppData/Local/DayFlowBuild/sdk/build-tools/35.0.0'
+    $jdk = '/mnt/c/Users/llyyt/AppData/Local/DayFlowBuild/jdk'
+    $certLine = & wsl -e bash -lc "export JAVA_HOME='$jdk'; export PATH=`$JAVA_HOME/bin:`$PATH; '$bt/apksigner' verify --print-certs '$wslDist' | grep SHA-256 | head -1" 2>$null
+    if ($certLine -match 'SHA-256 digest: ([0-9a-f]+)') {
+        $got = $Matches[1]
+        if ($got -eq $ExpectedCertSha256) {
+            Write-Host "签名校验: ✓ 与正式版证书一致 ($got)"
+        }
+        else {
+            Write-Warning "签名校验: ✗ 证书指纹不一致！`n  实际 $got`n  预期 $ExpectedCertSha256`n  这样签出来的包装不上已有版本。"
+        }
     }
 }
 
