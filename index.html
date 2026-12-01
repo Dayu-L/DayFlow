@@ -882,13 +882,13 @@
         <button type="button" class="ddlx-btn" id="ddlForgetCreds">忘记密码</button>
       </div>
       <div class="ddlx-actions" id="ddlNativeActions" hidden>
-        <button type="button" class="ddlx-btn" id="ddlLoginEclass">乐学网页登录</button>
-        <button type="button" class="ddlx-btn" id="ddlLoginAita">延河网页登录</button>
-        <button type="button" class="ddlx-btn" id="ddlLoginZhs">智慧树网页登录</button>
+        <button type="button" class="ddlx-btn" id="ddlLoginEclass">乐学（浏览器打开）</button>
+        <button type="button" class="ddlx-btn" id="ddlLoginAita">延河（浏览器打开）</button>
+        <button type="button" class="ddlx-btn" id="ddlLoginZhs">智慧树（浏览器打开）</button>
         <button type="button" class="ddlx-btn" id="ddlClearBtn">清除登录</button>
       </div>
       <p class="ddlx-hint" id="ddlAccountHint" hidden>学号密码只用本机系统密钥加密保存，用于自动续期；不上传。</p>
-      <p class="ddlx-hint" id="ddlNativeHint" hidden>智慧树没有学号密码登录，只能走「网页登录」。</p>
+      <p class="ddlx-hint" id="ddlNativeHint" hidden>学号密码直连只覆盖乐学 / 延河；智慧树请在浏览器里登录（App 拿不到浏览器的 Cookie，本机抓取仍需要学号密码）。</p>
       <div id="ddlWebFallback" hidden>
         <p class="ddlx-hint">网页版没有本机内核：在电脑上跑延河 DDL 巡检，把地址填成云端 ddls.json 或 http://电脑IP:8765，就能「从电脑同步」。</p>
         <div class="ddlx-login-fields" style="margin-top:8px;">

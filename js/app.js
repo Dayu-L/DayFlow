@@ -3338,7 +3338,7 @@
   /* 学号 / 密码直登：密码只在本次调用里活一下，发完就从 DOM 清掉，也不落 localStorage */
   function startDdlPasswordLogin(source) {
     if (!nativeHas('ddlLoginPassword')) {
-      showToast('这个安卓版还不支持学号登录，先用上面的网页登录');
+      showToast('这个安卓版还不支持学号登录，先用上面的浏览器打开');
       return;
     }
     const sid = els.ddlSid ? String(els.ddlSid.value || '').trim() : '';
@@ -3362,7 +3362,7 @@
     ddlLoginTimer = setTimeout(() => {
       ddlLoginTimer = 0;
       ddlLoginRestore();
-      showToast('登录超时，稍后再试或改用网页登录');
+      showToast('登录超时，稍后再试或改用浏览器打开');
     }, DDL_LOGIN_TIMEOUT);
   }
 

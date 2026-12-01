@@ -52,13 +52,6 @@
                 android:resource="@xml/dayflow_widget_info" />
         </receiver>
 
-        <!-- 延河 DDL 本机内核的登录页（独立 WebView，登录完把 Cookie 交给内核） -->
-        <activity
-            android:name=".DdlLoginActivity"
-            android:exported="false"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-            android:windowSoftInputMode="adjustResize" />
-
         <receiver
             android:name=".ReminderReceiver"
             android:exported="false" />

@@ -2,19 +2,19 @@
 
 ## 完整版
 
-APK 位置：`../DayFlow-1.29.8.apk`
+APK 位置：`../DayFlow-1.30.0.apk`
 
 SHA-256：
 
 ```
-1dad63b72f4433ea3dce0753f013e3bebd3111283df5c4452083e5230de45335
+cb2beb26e914aea64daaa6bec06c974123a9fc8344d94a271bd4804b962eb12d
 ```
 
 - 包名：`com.dayflow.app`
 - 版本：1.29.0（versionCode 71）
 - minSdk：24（Android 7.0）
 - targetSdk：34
-- 体积：6,871,006 字节（约 6.5 MB；比纯 WebView 版多出内置 DDL 内核的 arm64-v8a + x86_64 两份二进制）
+- 体积：6,858,718 字节（约 6.5 MB；比纯 WebView 版多出内置 DDL 内核的 arm64-v8a + x86_64 两份二进制）
 - 签名：正式 release key（`keystore/dayflow-release.jks`），证书 SHA-256 `bcb751958397d8c157b0c7f682795b1e7b7b2015c8afd6dd3ef418be4ef11298`，可直接覆盖升级已发布版本
 
 ## 内置 DDL 内核

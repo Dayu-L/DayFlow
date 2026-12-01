@@ -26,14 +26,12 @@ import java.util.concurrent.Executors;
  *   · 内核负责登录之后的抓取（乐学 / 延河 / 智慧树），把结果归一成一份 view JSON；
  *   · 前端 app.js 里原本就有消费这份 JSON 的逻辑（addDdl / 标记已完成 / 关课提醒），
  *     所以这里只负责「拿到数据并塞给 window.__dayflowDdl」；
- *   · 登录由 DdlLoginActivity 里的 WebView 完成，完成后把 Cookie 交给内核。
+ *   · 登录有两种：学号+密码由内核直连 CAS；其它一律用系统浏览器打开。
  *
  * 线程模型：RPC 全部在单线程池里跑（内核按行 JSON-RPC，天然串行）；
  * JS 调用只读缓存（lastStatus/lastView），不会阻塞 WebView。
  */
 final class DdlHub {
-
-    static final int REQ_LOGIN = 2001;
 
     private final Activity act;
     private final WebView web;
@@ -42,7 +40,6 @@ final class DdlHub {
 
     private volatile String lastView = "";
     private volatile String lastStatus = "";
-    private volatile String loginSource = "eclass";
     private volatile boolean statusBusy = false;
 
     /** 学号密码(AndroidKeyStore 加密);设备不支持时为 null,登录仍可用但不保存。 */
@@ -98,32 +95,23 @@ final class DdlHub {
         });
     }
 
-    /** 打开某一路的登录页；关闭后走 onLoginResult。 */
+    /**
+     * 在系统浏览器里打开某一路的登录页。
+     *
+     * 曾经内置过 WebView 登录页，但各家 ROM 的 WebView 表现差异太大
+     * （WAF 拦截、第三方 CDN 卡死、渲染空白），已撤掉。代价是浏览器里的
+     * Cookie 拿不回来，所以自动抓数据只走「学号+密码直连」那条路。
+     */
     void login(String source) {
-        if (!available()) {
-            emitError("这台机器上没有内置内核");
-            return;
+        String src = source == null || source.isEmpty() ? "eclass" : source;
+        String url = DdlCookies.loginPage(src);
+        try {
+            act.startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+        } catch (Exception e) {
+            emitError("没有可用的浏览器：" + e.getMessage());
         }
-        loginSource = source == null || source.isEmpty() ? "eclass" : source;
-        Intent i = new Intent(act, DdlLoginActivity.class);
-        i.putExtra("source", loginSource);
-        act.startActivityForResult(i, REQ_LOGIN);
     }
 
-    void onLoginResult() {
-        final String source = loginSource;
-        worker.execute(() -> {
-            try {
-                importCookies(source);
-                emitJs("window.__dayflowDdlLogin(" + JSONObject.quote(source) + ")");
-                doSync(false);
-            } catch (Exception e) {
-                emitError(human(e));
-            }
-        });
-    }
-
-    /** 清除某一路会话（src 为空时清三路）。 */
     void clearSession(final String src) {
         worker.execute(() -> {
             try {
@@ -349,17 +337,6 @@ final class DdlHub {
         }
     }
 
-    private void importCookies(String source) throws Exception {
-        core.start(dnsCsv());
-        Map<String, DdlCookies.C> cookies = DdlCookies.collect(DdlCookies.loginUrls(source));
-        if (cookies.isEmpty()) {
-            throw new IllegalStateException(DdlCookies.sourceName(source) + " 没拿到 Cookie，可能登录没完成");
-        }
-        JSONObject params = new JSONObject();
-        params.put("source", source);
-        params.put("cookies", DdlCookies.toJson(cookies));
-        core.call("session.import", params, 15000);
-    }
 
     private boolean hasAnyCookies(JSONObject sessions) {
         JSONArray arr = sessions.optJSONArray("sessions");

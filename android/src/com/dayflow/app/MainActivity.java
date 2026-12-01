@@ -468,13 +468,6 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
 
-        if (requestCode == DdlHub.REQ_LOGIN) {
-            if (ddl != null && resultCode == RESULT_OK) {
-                ddl.onLoginResult();
-            }
-            return;
-        }
-
         if (requestCode == REQ_FILE_CHOOSER) {
             if (filePathCallback != null) {
                 filePathCallback.onReceiveValue(
