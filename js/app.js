@@ -213,6 +213,10 @@
       'sYanhektUrl', 'yanhektSyncBtn',
       'ddlNativeRow', 'ddlNativeStatus', 'ddlNativeActions',
       'ddlLoginEclass', 'ddlLoginAita', 'ddlLoginZhs', 'ddlClearBtn',
+      'ddlAccountRow', 'ddlAccountActions', 'ddlSid', 'ddlPwd',
+      'ddlLoginEclassPwd', 'ddlLoginAitaPwd', 'ddlForgetCreds', 'ddlAccountHint',
+      'ddlCodeLayer', 'ddlCodeTitle', 'ddlCodeImg', 'ddlCodeTip',
+      'ddlCodeInput', 'ddlCodeSubmit', 'ddlCodeCancel',
       'calendar', 'foldBtn', 'tabCalendar', 'tabFeatures', 'tabAgent',
       'featuresBtn', 'featuresBackBtn', 'featuresPage', 'featureTasksCount',
       'featureDdlCount',
@@ -2596,6 +2600,10 @@
     const has = nativeHas('ddlAvailable') && !!nativeCall('ddlAvailable');
     if (els.ddlNativeRow) els.ddlNativeRow.hidden = !has;
     if (els.ddlNativeActions) els.ddlNativeActions.hidden = !has;
+    /* 校园账号（学号 + 密码）跟内核一起显隐；没原生桥（浏览器 / 旧 APK）就一直藏着 */
+    if (els.ddlAccountRow) els.ddlAccountRow.hidden = !has;
+    if (els.ddlAccountActions) els.ddlAccountActions.hidden = !has;
+    if (els.ddlAccountHint) els.ddlAccountHint.hidden = !has;
     if (!has) return;
     let st = null;
     const raw = nativeCall('ddlStatus');
@@ -2605,6 +2613,7 @@
       st = raw;
     }
     renderDdlNativeStatus(st);
+    syncDdlCredsUi();
   }
 
   /* 原生 → JS 回调（原生用 evaluateJavascript 直接调用；网页版没人调也不会报错） */
@@ -2620,6 +2629,10 @@
   };
 
   window.__dayflowDdlError = function (msg) {
+    // 登录失败（密码错 / 网络 / 超时）也走这里：面板收起、按钮恢复
+    hideDdlCode();
+    ddlCodeSubmitLoading(false);
+    ddlLoginRestore();
     showToast('延河 DDL：' + (msg || '同步失败'));
     refreshDdlNativeUi();
   };
@@ -2633,6 +2646,204 @@
   window.__dayflowDdlStatus = function (json) {
     try { renderDdlNativeStatus(JSON.parse(json)); } catch (e) { /* 推送坏了就算了 */ }
   };
+
+  /* ------------------------------------------------------------------ */
+  /* 校园统一身份认证（学号 + 密码，替代开网页登录）                       */
+  /* ------------------------------------------------------------------ */
+
+  /* 没存凭据时的默认说明文案；存了凭据会换成「已保存学号 …」 */
+  const DDL_ACCOUNT_HINT = '学号密码只用本机系统密钥加密保存，用于自动续期；不上传、不写日志。智慧树仍需网页登录。';
+  const DDL_LOGIN_TIMEOUT = 45000;
+
+  /* 正在登录的按钮 / 45 秒兜底计时器 / 验证码面板等着的 login_id */
+  let ddlLoginBtn = null;
+  let ddlLoginTimer = 0;
+  let ddlLoginId = null;
+
+  function ddlPasswordButtons() {
+    return [els.ddlLoginEclassPwd, els.ddlLoginAitaPwd].filter(Boolean);
+  }
+
+  /* 登录中：点的那颗换「登录中…」，两颗一起禁用，防重复提交 */
+  function ddlLoginLoading() {
+    ddlPasswordButtons().forEach((btn) => {
+      if (btn.dataset.label == null) btn.dataset.label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = btn === ddlLoginBtn ? '登录中…' : btn.dataset.label;
+    });
+  }
+
+  /* 回调（验证码 / 成功 / 失败 / 超时）后恢复：清计时器、按钮文案与禁用状态 */
+  function ddlLoginRestore() {
+    if (ddlLoginTimer) {
+      clearTimeout(ddlLoginTimer);
+      ddlLoginTimer = 0;
+    }
+    ddlLoginBtn = null;
+    ddlPasswordButtons().forEach((btn) => {
+      if (btn.dataset.label != null) {
+        btn.textContent = btn.dataset.label;
+        delete btn.dataset.label;
+      }
+      btn.disabled = false;
+    });
+  }
+
+  /* 有保存的凭据时把学号填回去（密码永不回填），提示换成自动续期说明 */
+  function syncDdlCredsUi() {
+    const raw = nativeHas('ddlHasCreds') ? nativeCall('ddlHasCreds') : false;
+    const savedSid = typeof raw === 'string' ? raw.trim() : '';
+    const saved = !!raw;
+    if (saved && savedSid && els.ddlSid) els.ddlSid.value = savedSid;
+    if (!els.ddlAccountHint) return;
+    els.ddlAccountHint.textContent = saved
+      ? '已保存学号 ' + (savedSid || (els.ddlSid && els.ddlSid.value.trim()) || 'XXX') + ' 的密码，后台会自动续期'
+      : DDL_ACCOUNT_HINT;
+  }
+
+  /* 学号 / 密码直登：密码只在本次调用里活一下，发完就从 DOM 清掉，也不落 localStorage */
+  function startDdlPasswordLogin(source) {
+    if (!nativeHas('ddlLoginPassword')) {
+      showToast('这个安卓版还不支持学号登录，先用上面的网页登录');
+      return;
+    }
+    const sid = els.ddlSid ? String(els.ddlSid.value || '').trim() : '';
+    if (!sid) {
+      showToast('先填学号');
+      if (els.ddlSid) els.ddlSid.focus();
+      return;
+    }
+    const hasCreds = nativeHas('ddlHasCreds') && !!nativeCall('ddlHasCreds');
+    const pwd = els.ddlPwd ? String(els.ddlPwd.value || '') : '';
+    if (!pwd && !hasCreds) {
+      showToast('先填密码');
+      if (els.ddlPwd) els.ddlPwd.focus();
+      return;
+    }
+    ddlLoginBtn = source === 'aita' ? els.ddlLoginAitaPwd : els.ddlLoginEclassPwd;
+    ddlLoginLoading();
+    if (els.ddlPwd) els.ddlPwd.value = '';
+    nativeCall('ddlLoginPassword', [source, sid, pwd]);
+    /* 原生一直没回调就 45 秒后放开按钮 */
+    ddlLoginTimer = setTimeout(() => {
+      ddlLoginTimer = 0;
+      ddlLoginRestore();
+      showToast('登录超时，稍后再试或改用网页登录');
+    }, DDL_LOGIN_TIMEOUT);
+  }
+
+  /* 面板写在 <body> 末尾；设置页是 modal dialog（top layer），
+     留在 body 里会被压在底下，所以显示时临时挂到正开着的 dialog 里 */
+  function ddlCodeMount() {
+    const layer = els.ddlCodeLayer;
+    if (!layer) return;
+    const host = document.querySelector('dialog[open]') || document.body;
+    if (layer.parentNode !== host) host.appendChild(layer);
+  }
+
+  function ddlCodeSubmitLoading(on) {
+    const btn = els.ddlCodeSubmit;
+    if (!btn) return;
+    if (btn.dataset.label == null) btn.dataset.label = btn.textContent;
+    btn.disabled = !!on;
+    btn.textContent = on ? '提交中…' : btn.dataset.label;
+    if (!on) delete btn.dataset.label;
+  }
+
+  function ddlCodeTip(text) {
+    if (els.ddlCodeTip) els.ddlCodeTip.textContent = text || '';
+  }
+
+  function hideDdlCode() {
+    if (els.ddlCodeLayer) els.ddlCodeLayer.hidden = true;
+    if (els.ddlCodeImg) {
+      els.ddlCodeImg.hidden = true;
+      els.ddlCodeImg.removeAttribute('src');
+    }
+    if (els.ddlCodeInput) els.ddlCodeInput.value = '';
+    ddlLoginId = null;
+  }
+
+  /* 原生 → JS：需要用户输验证码 */
+  window.__dayflowDdlLoginPending = function (json) {
+    let d = null;
+    try { d = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { d = null; }
+    if (!d || typeof d !== 'object') {
+      showToast('登录要验证码，但没拿到内容');
+      ddlLoginRestore();
+      return;
+    }
+    ddlLoginId = d.login_id == null ? null : String(d.login_id);
+    const ch = (d.challenge && typeof d.challenge === 'object') ? d.challenge : {};
+    const kind = String(ch.kind || '');
+    if (els.ddlCodeTitle) els.ddlCodeTitle.textContent = kind === 'sms' ? '短信验证码' : '图形验证码';
+    const b64 = String(ch.image_base64 || '');
+    if (kind !== 'sms' && b64 && els.ddlCodeImg) {
+      els.ddlCodeImg.src = 'data:' + (ch.media_type || 'image/png') + ';base64,' + b64;
+      els.ddlCodeImg.hidden = false;
+      ddlCodeTip('看不清可以取消后重新登录');
+    } else {
+      if (els.ddlCodeImg) {
+        els.ddlCodeImg.hidden = true;
+        els.ddlCodeImg.removeAttribute('src');
+      }
+      if (kind === 'sms') {
+        const phone = String(ch.masked_phone || '').trim();
+        ddlCodeTip('验证码已发到 ' + (phone || '（学校没返回号码）') + '，没显示号码就说明学校没返回');
+      } else {
+        ddlCodeTip('要验证码才能继续，输入后点确定');
+      }
+    }
+    ddlCodeMount();
+    if (els.ddlCodeLayer) els.ddlCodeLayer.hidden = false;
+    ddlCodeSubmitLoading(false);
+    /* 面板在等人输入，登录按钮先恢复，别一直转圈 */
+    ddlLoginRestore();
+    if (els.ddlCodeInput) {
+      els.ddlCodeInput.value = '';
+      els.ddlCodeInput.focus();
+    }
+  };
+
+  /* 原生 → JS：登录成功（会话已保存，原生会自己同步一次，这里不再调 ddlSync） */
+  window.__dayflowDdlLoginDone = function (json) {
+    let d = null;
+    try { d = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { d = null; }
+    const src = (d && typeof d === 'object' && d.source) ? String(d.source) : '';
+    hideDdlCode();
+    ddlCodeSubmitLoading(false);
+    ddlLoginRestore();
+    showToast((src ? ddlSourceName(src) : '校园账号') + '登录成功');
+    refreshDdlNativeUi();
+  };
+
+  function submitDdlCode() {
+    if (!els.ddlCodeLayer || els.ddlCodeLayer.hidden) return;
+    if (ddlLoginId == null) {
+      showToast('没有正在等待的登录');
+      return;
+    }
+    const code = els.ddlCodeInput ? String(els.ddlCodeInput.value || '').trim() : '';
+    if (!code) {
+      showToast('先填验证码');
+      if (els.ddlCodeInput) els.ddlCodeInput.focus();
+      return;
+    }
+    if (!nativeHas('ddlSubmitLoginCode')) {
+      showToast('这个安卓版还不支持提交验证码');
+      return;
+    }
+    ddlCodeSubmitLoading(true);
+    nativeCall('ddlSubmitLoginCode', [ddlLoginId, code]);
+    if (els.ddlCodeInput) els.ddlCodeInput.value = '';
+    /* 面板先留着：图形码 / 短信码可能要再输一次 */
+  }
+
+  function cancelDdlCode() {
+    hideDdlCode();
+    ddlCodeSubmitLoading(false);
+    showToast('已取消（登录可能仍在等待验证）');
+  }
 
   /* ------------------------------------------------------------------ */
   /* 每日简报                                                           */
@@ -3598,6 +3809,8 @@
     els.sApiKey.value = s.apiKey || '';
     els.sYanhektUrl.value = localStorage.getItem('dayflow.yanhektUrl') || '';
     refreshDdlNativeUi();
+    // 密码框永不保留旧值（就算上次没点登录）
+    if (els.ddlPwd) els.ddlPwd.value = '';
     els.sApiKey.classList.remove('is-revealed');
     updateTimetableStatus();
     renderSnapshots();
@@ -4682,6 +4895,42 @@
         refreshDdlNativeUi();
       });
     }
+    // 校园账号：学号 + 密码直登（密码由原生加密保存，这里不回填）
+    [
+      ['ddlLoginEclassPwd', 'eclass'],
+      ['ddlLoginAitaPwd', 'aita']
+    ].forEach((pair) => {
+      const btn = els[pair[0]];
+      if (!btn) return;
+      btn.addEventListener('click', () => startDdlPasswordLogin(pair[1]));
+    });
+    if (els.ddlForgetCreds) {
+      els.ddlForgetCreds.addEventListener('click', () => {
+        if (nativeHas('ddlForgetCreds')) nativeCall('ddlForgetCreds', []);
+        if (els.ddlSid) els.ddlSid.value = '';
+        if (els.ddlPwd) els.ddlPwd.value = '';
+        showToast('已清除保存的学号密码');
+        refreshDdlNativeUi();
+      });
+    }
+    // 验证码 / 短信面板：确定、取消、面板里的回车
+    if (els.ddlCodeSubmit) els.ddlCodeSubmit.addEventListener('click', submitDdlCode);
+    if (els.ddlCodeCancel) els.ddlCodeCancel.addEventListener('click', cancelDdlCode);
+    if (els.ddlCodeInput) {
+      els.ddlCodeInput.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        submitDdlCode();
+      });
+    }
+    // Esc 等同取消，只在面板开着时接管（别抢设置页自己的关闭键）
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!els.ddlCodeLayer || els.ddlCodeLayer.hidden) return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancelDdlCode();
+    }, true);
     els.periodAdd.addEventListener('click', addPeriod);
     els.periodTemplate.addEventListener('click', fillPeriodTemplate);
     els.periodClear.addEventListener('click', clearPeriods);

@@ -272,6 +272,46 @@ public class MainActivity extends Activity {
         }
 
         /** 清除某一路登录（'eclass' / 'aita' / 'zhs'）。 */
+        /** 学号+密码登录（source: eclass / aita）；可能回调 __dayflowDdlLoginPending 要求验证码。 */
+        @JavascriptInterface
+        public void ddlLoginPassword(final String source, final String username, final String password) {
+            runOnUiThread(() -> {
+                if (ddl != null) {
+                    ddl.loginPassword(source, username, password);
+                }
+            });
+        }
+
+        /** 提交图形/短信验证码。 */
+        @JavascriptInterface
+        public void ddlSubmitLoginCode(final String loginId, final String code) {
+            runOnUiThread(() -> {
+                if (ddl != null) {
+                    ddl.submitLoginCode(loginId, code);
+                }
+            });
+        }
+
+        /** 本机是否保存过学号密码（用于后端自动续期）。 */
+        @JavascriptInterface
+        public boolean ddlHasCreds() {
+            return ddl != null && ddl.hasCreds();
+        }
+
+        @JavascriptInterface
+        public String ddlSavedSid() {
+            return ddl == null ? "" : ddl.savedSid();
+        }
+
+        @JavascriptInterface
+        public void ddlForgetCreds() {
+            runOnUiThread(() -> {
+                if (ddl != null) {
+                    ddl.forgetCreds();
+                }
+            });
+        }
+
         @JavascriptInterface
         public void ddlClear(final String source) {
             runOnUiThread(() -> {

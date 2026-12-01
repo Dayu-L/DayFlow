@@ -19,6 +19,51 @@
     document.documentElement.setAttribute('data-theme', savedTheme);
   } catch (e) {}
 </script>
+<style>
+  /* 校园账号：验证码 / 短信面板（内联样式，不动 assets/style.css） */
+  .ddl-code-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, .55);
+  }
+  /* hidden 属性要能压住上面的 display:flex（否则关不掉） */
+  #ddlCodeLayer[hidden] { display: none; }
+  .ddl-code-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--panel, var(--surface, #1c1b19));
+    color: var(--text, inherit);
+    border: 1px solid var(--border, rgba(128, 128, 128, .35));
+    border-radius: 14px;
+    padding: 18px;
+    width: min(86vw, 340px);
+  }
+  .ddl-code-card h4 { margin: 0; font-size: 15px; font-weight: 600; }
+  #ddlCodeImg {
+    width: 100%;
+    max-height: 120px;
+    object-fit: contain;
+    background: #fff;
+    border-radius: 8px;
+  }
+  #ddlCodeImg[hidden] { display: none; }
+  #ddlCodeInput {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid rgba(128, 128, 128, .4);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-size: 15px;
+    letter-spacing: .08em;
+  }
+  #ddlCodeLayer .settings-actions { justify-content: flex-end; }
+</style>
 </head>
 <body class="view-calendar">
 <div class="space-layer" id="spaceLayer" aria-hidden="true">
@@ -679,6 +724,19 @@
       <button type="button" class="text-btn" id="ddlLoginZhs">智慧树登录</button>
       <button type="button" class="text-btn" id="ddlClearBtn">清除登录</button>
     </div>
+    <div class="settings-extra" id="ddlAccountRow" hidden>
+      <span>校园账号</span>
+      <input id="ddlSid" placeholder="学号" inputmode="numeric" autocomplete="username"
+             style="width:120px;max-width:32vw;font-size:12px;padding:4px 8px;border:1px solid rgba(128,128,128,.4);border-radius:8px;background:transparent;color:inherit;">
+      <input id="ddlPwd" type="password" placeholder="密码" autocomplete="current-password"
+             style="width:130px;max-width:34vw;font-size:12px;padding:4px 8px;border:1px solid rgba(128,128,128,.4);border-radius:8px;background:transparent;color:inherit;">
+    </div>
+    <div class="settings-actions" id="ddlAccountActions" hidden>
+      <button type="button" class="text-btn accent" id="ddlLoginEclassPwd">登录乐学</button>
+      <button type="button" class="text-btn accent" id="ddlLoginAitaPwd">登录延河</button>
+      <button type="button" class="text-btn" id="ddlForgetCreds">忘记密码</button>
+    </div>
+    <p class="field-hint" id="ddlAccountHint" hidden>学号密码只用本机系统密钥加密保存，用于自动续期；不上传、不写日志。智慧树仍需网页登录。</p>
     <p class="field-hint">默认从云端拉（PC 巡检完自动更新），不用填地址；想走局域网直连再填 http://电脑IP:8765。装了新的安卓版后，会直接用手机内核抓取，不再依赖电脑。</p>
 
     <div class="settings-section">
@@ -1292,5 +1350,19 @@
   });
 })();
 </script>
+
+<!-- 校园账号验证码 / 短信面板（学号密码登录用，默认隐藏） -->
+<div class="ddl-code-layer" id="ddlCodeLayer" hidden>
+  <div class="ddl-code-card" role="dialog" aria-modal="true" aria-labelledby="ddlCodeTitle">
+    <h4 id="ddlCodeTitle">需要验证码</h4>
+    <img id="ddlCodeImg" alt="图形验证码" hidden>
+    <p id="ddlCodeTip" class="field-hint"></p>
+    <input id="ddlCodeInput" inputmode="numeric" autocomplete="one-time-code" placeholder="输入验证码">
+    <div class="settings-actions">
+      <button type="button" class="text-btn accent" id="ddlCodeSubmit">确定</button>
+      <button type="button" class="text-btn" id="ddlCodeCancel">取消</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>

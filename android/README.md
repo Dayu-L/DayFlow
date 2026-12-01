@@ -2,19 +2,19 @@
 
 ## 完整版
 
-APK 位置：`../DayFlow-1.28.0-ddl-test.apk`
+APK 位置：`../DayFlow-1.28.1-ddl-test.apk`
 
 SHA-256：
 
 ```
-34356861e790a01723fa347679a550bf122817ae176b86c4740d2e86c919fba0
+f9a45ac703a7e7295202e7a58e66bb2655a9ea393718ab6041607b0e14a26305
 ```
 
 - 包名：`com.dayflow.app`
-- 版本：1.28.0（versionCode 69）
+- 版本：1.28.1（versionCode 70）
 - minSdk：24（Android 7.0）
 - targetSdk：34
-- 体积：6,764,510 字节（约 6.5 MB；比纯 WebView 版多出内置 DDL 内核的 arm64-v8a + x86_64 两份二进制）
+- 体积：6,850,526 字节（约 6.5 MB；比纯 WebView 版多出内置 DDL 内核的 arm64-v8a + x86_64 两份二进制）
 - 签名：这一版用测试密钥 `keystore/ddl-test.jks` 签名，覆盖正式版安装需要换回自己的 release key
 
 ## 内置 DDL 内核
@@ -26,6 +26,7 @@ SHA-256：
 | `DdlCore.java` | 内核子进程（`libktdld.so`）+ stdio JSON-RPC 2.0 客户端 |
 | `DdlHub.java` | 单线程池、刷新轮询、Cookie 导入、状态缓存、注入 `window.__dayflowDdl*` |
 | `DdlCookies.java` | 从 WebView 的 `CookieManager` 导出 Cookie（按站点后缀归并） |
+| `DdlCreds.java` | 学号密码的本机加密存储（AndroidKeyStore AES-GCM），供后台静默续期 |
 | `DdlLoginActivity.java` | 独立 WebView 登录页（乐学 / 延河 / 智慧树），点「完成」落盘 Cookie |
 
 打包：
@@ -33,11 +34,13 @@ SHA-256：
 ```powershell
 $env:DAYFLOW_STORE_PASS = '签名密码'
 $env:DAYFLOW_KEY_PASS   = 'key 密码'
-pwsh -File android/build-apk.ps1 -Keystore .\android\keystore\ddl-test.jks -Dist .\DayFlow-1.28.0-ddl-test.apk
+pwsh -File android/build-apk.ps1 -Keystore .\android\keystore\ddl-test.jks -Dist .\DayFlow-1.28.1-ddl-test.apk
 ```
 
 - 脚本先用 Windows 的 Go 交叉编译 `android/arm64`、`linux/amd64`（模拟器）两个内核到 `lib/<abi>/libktdld.so`，再调用 WSL 里的 `build.sh` 打包签名
 - `-SkipCore` 可以打一个不带内核的包（DDL 回退到网络数据源）
+- 账密登录走内核的 `login.start` / `login.finish`：图形验证码或短信二次验证时，内核返回
+  `challenge`，`DdlHub` 用 `evaluateJavascript` 推给页面弹面板，用户输入后回传
 - 内核依赖 `android:extractNativeLibs="true"`：安装时解压到 `nativeLibraryDir`（系统目录，允许 exec）
 - 运行时由 `DdlHub` 从 `LinkProperties` 取系统 DNS，通过 `--dns` 传给内核；内核启动时还会把 `/system/etc/security/cacerts` 读成兜底根证书（安卓上没有 `/etc/resolv.conf` 与 `/etc/ssl/certs`）
 
