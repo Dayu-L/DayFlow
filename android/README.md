@@ -2,12 +2,12 @@
 
 ## 完整版
 
-APK 位置：`../DayFlow-1.29.5.apk`
+APK 位置：`../DayFlow-1.29.6.apk`
 
 SHA-256：
 
 ```
-1deb3f306f5987b566b2542316d2c91d5f1c108fa911c47983ec5dfb316484a5
+2b6da81aabf17bcab53e45582ea04c0a70b9edae3634f4d57034c18e35b6029f
 ```
 
 - 包名：`com.dayflow.app`

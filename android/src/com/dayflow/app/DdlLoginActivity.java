@@ -47,6 +47,9 @@ public class DdlLoginActivity extends Activity {
     private String currentUrl = "";
     /** 最近的控制台错误（页面白屏时最有用的一条线索）。 */
     private final java.util.LinkedList<String> consoleErrors = new java.util.LinkedList<String>();
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable stopTimer;
+    private int lastProgress = 0;
     private String lastStatus = "";
 
     @Override
@@ -94,6 +97,7 @@ public class DdlLoginActivity extends Activity {
         status.setTextSize(12);
         status.setTextColor(0xFF666666);
         status.setText("正在加载…");
+        status.setPadding(dp(12), 0, dp(12), dp(4));
 
         Button retry = new Button(this);
         retry.setText("重试");
@@ -108,8 +112,6 @@ public class DdlLoginActivity extends Activity {
         netTest.setText("测联网");
         netTest.setTextSize(12);
 
-        infoRow.addView(status, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         infoRow.addView(retry, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         infoRow.addView(openExternal, new LinearLayout.LayoutParams(
@@ -176,11 +178,14 @@ public class DdlLoginActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 currentUrl = url;
+                lastProgress = 0;
                 note("正在加载 " + shortUrl(url));
+                armStopTimer();
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                disarmStopTimer();
                 currentUrl = url;
                 Log.i(TAG, "page finished: " + url);
                 // SPA 白屏的典型形态：外壳加载成功、脚本挂了、body 里什么都没有。
@@ -274,6 +279,7 @@ public class DdlLoginActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
+                lastProgress = newProgress;
                 if (progress != null) {
                     progress.setProgress(newProgress);
                     progress.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
@@ -299,6 +305,7 @@ public class DdlLoginActivity extends Activity {
         cm.setAcceptThirdPartyCookies(web, true);
 
         root.addView(bar);
+        root.addView(status);
         root.addView(infoRow);
         root.addView(engine);
         root.addView(progress, new LinearLayout.LayoutParams(
@@ -409,6 +416,7 @@ public class DdlLoginActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        disarmStopTimer();
         if (web != null) {
             try {
                 web.destroy();
@@ -417,6 +425,34 @@ public class DdlLoginActivity extends Activity {
             web = null;
         }
         super.onDestroy();
+    }
+
+    /**
+     * 12 秒还没加载完就 stopLoading。
+     * 校园页面常挂在第三方统计/CDN 上（智慧树会拉 126 的验证码脚本、阿里 G6、
+     * three.js 背景），资源不回来时进度就永远停在 40% 左右、页面一片白；
+     * 停下未完成的请求，已经拿到的 DOM/脚本通常就能正常渲染了。
+     */
+    private void armStopTimer() {
+        disarmStopTimer();
+        stopTimer = new Runnable() {
+            @Override
+            public void run() {
+                if (lastProgress < 100 && web != null) {
+                    Log.w(TAG, "still loading at " + lastProgress + "%, stopLoading");
+                    note("已停止等待未完成的资源（页面可能已可用）；仍空白就点重试");
+                    web.stopLoading();
+                }
+            }
+        };
+        ui.postDelayed(stopTimer, 12000);
+    }
+
+    private void disarmStopTimer() {
+        if (stopTimer != null) {
+            ui.removeCallbacks(stopTimer);
+            stopTimer = null;
+        }
     }
 
     private void note(String text) {
