@@ -214,7 +214,7 @@
       'ddlNativeRow', 'ddlNativeStatus', 'ddlNativeActions',
       'ddlLoginEclass', 'ddlLoginAita', 'ddlLoginZhs', 'ddlClearBtn',
       'ddlAccountRow', 'ddlAccountActions', 'ddlSid', 'ddlPwd',
-      'ddlLoginEclassPwd', 'ddlLoginAitaPwd', 'ddlForgetCreds', 'ddlAccountHint',
+      'ddlLoginEclassPwd', 'ddlLoginAitaPwd', 'ddlLoginZhsPwd', 'ddlForgetCreds', 'ddlAccountHint',
       'ddlCodeLayer', 'ddlCodeTitle', 'ddlCodeImg', 'ddlCodeTip',
       'ddlCodeInput', 'ddlCodeSubmit', 'ddlCodeCancel',
       'tabDdl', 'ddlPage', 'ddlFinding', 'ddlRefreshBtn', 'ddlDeepBtn', 'ddlLoginToggle',
@@ -3295,7 +3295,7 @@
   let ddlLoginId = null;
 
   function ddlPasswordButtons() {
-    return [els.ddlLoginEclassPwd, els.ddlLoginAitaPwd].filter(Boolean);
+    return [els.ddlLoginEclassPwd, els.ddlLoginAitaPwd, els.ddlLoginZhsPwd].filter(Boolean);
   }
 
   /* 登录中：点的那颗换「登录中…」，两颗一起禁用，防重复提交 */
@@ -3349,12 +3349,14 @@
     }
     const hasCreds = nativeHas('ddlHasCreds') && !!nativeCall('ddlHasCreds');
     const pwd = els.ddlPwd ? String(els.ddlPwd.value || '') : '';
-    if (!pwd && !hasCreds) {
+    // 智慧树走短信：只要手机号，不需要密码
+    if (source !== 'zhs' && !pwd && !hasCreds) {
       showToast('先填密码');
       if (els.ddlPwd) els.ddlPwd.focus();
       return;
     }
-    ddlLoginBtn = source === 'aita' ? els.ddlLoginAitaPwd : els.ddlLoginEclassPwd;
+    ddlLoginBtn = source === 'aita' ? els.ddlLoginAitaPwd
+      : (source === 'zhs' ? els.ddlLoginZhsPwd : els.ddlLoginEclassPwd);
     ddlLoginLoading();
     if (els.ddlPwd) els.ddlPwd.value = '';
     nativeCall('ddlLoginPassword', [source, sid, pwd]);
@@ -3423,7 +3425,9 @@
       }
       if (kind === 'sms') {
         const phone = String(ch.masked_phone || '').trim();
-        ddlCodeTip('验证码已发到 ' + (phone || '（学校没返回号码）') + '，没显示号码就说明学校没返回');
+        const hint = String(ch.hint || '').trim();
+        // 原生给了提示就用它（智慧树要用户自己去 App 取码，不是我们发的）
+        ddlCodeTip(hint || ('验证码已发到 ' + (phone || '（学校没返回号码）') + '，没显示号码就说明学校没返回'));
       } else {
         ddlCodeTip('要验证码才能继续，输入后点确定');
       }
@@ -5540,7 +5544,8 @@
     // 校园账号：学号 + 密码直登（密码由原生加密保存，这里不回填）
     [
       ['ddlLoginEclassPwd', 'eclass'],
-      ['ddlLoginAitaPwd', 'aita']
+      ['ddlLoginAitaPwd', 'aita'],
+      ['ddlLoginZhsPwd', 'zhs']
     ].forEach((pair) => {
       const btn = els[pair[0]];
       if (!btn) return;

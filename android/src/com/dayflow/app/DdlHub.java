@@ -310,7 +310,9 @@ final class DdlHub {
             emitJs("window.__dayflowDdlLoginPending(" + JSONObject.quote(res.toString()) + ")");
             return;
         }
-        if (creds != null) {
+        // 只保存「能自动续期」的凭据:智慧树是短信码,存下来也没用,
+        // 而且会把乐学的学号密码覆盖掉。
+        if (creds != null && !"zhs".equals(source) && sid != null && pwd != null && !pwd.isEmpty()) {
             creds.save(sid, pwd);
         }
         pendingLoginId = "";
