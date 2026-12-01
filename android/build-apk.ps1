@@ -165,28 +165,29 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "打包失败（exit $LASTEXITCODE）"
     }
+
+    # ---------------- 验签：指纹对不上说明用错了密钥，装不上已发布的版本
+    # 放在 finally 之前：此时临时联接还在，$wslDist 是纯 ASCII，能安全交给 wsl。
+    if ($ExpectedCertSha256) {
+        $certLine = & wsl -e bash -lc "export JAVA_HOME='/mnt/c/Users/llyyt/AppData/Local/DayFlowBuild/jdk'; export PATH=`$JAVA_HOME/bin:`$PATH; /mnt/c/Users/llyyt/AppData/Local/DayFlowBuild/sdk/build-tools/35.0.0/apksigner verify --print-certs '$wslDist' | grep SHA-256 | head -1"
+        if ($certLine -match 'SHA-256 digest: ([0-9a-f]+)') {
+            $got = $Matches[1]
+            if ($got -eq $ExpectedCertSha256) {
+                Write-Host "签名校验: OK 与正式版证书一致 ($got)"
+            }
+            else {
+                Write-Warning "签名校验: 不一致！实际 $got，预期 $ExpectedCertSha256；这样签出来的包装不上已有版本。"
+            }
+        }
+        else {
+            Write-Warning "签名校验: 读不到证书指纹（apksigner 输出为空）"
+        }
+    }
 }
 finally {
     if ($link -and (Test-Path $link)) {
         # 只删联接本身，不递归进真实目录
         [System.IO.Directory]::Delete($link)
-    }
-}
-
-# ---------------- 验签：指纹对不上说明用错了密钥，装不上已发布的版本
-$apkPath = Join-Path $app $distName
-if ($ExpectedCertSha256 -and (Test-Path $apkPath)) {
-    $bt = '/mnt/c/Users/llyyt/AppData/Local/DayFlowBuild/sdk/build-tools/35.0.0'
-    $jdk = '/mnt/c/Users/llyyt/AppData/Local/DayFlowBuild/jdk'
-    $certLine = & wsl -e bash -lc "export JAVA_HOME='$jdk'; export PATH=`$JAVA_HOME/bin:`$PATH; '$bt/apksigner' verify --print-certs '$wslDist' | grep SHA-256 | head -1" 2>$null
-    if ($certLine -match 'SHA-256 digest: ([0-9a-f]+)') {
-        $got = $Matches[1]
-        if ($got -eq $ExpectedCertSha256) {
-            Write-Host "签名校验: ✓ 与正式版证书一致 ($got)"
-        }
-        else {
-            Write-Warning "签名校验: ✗ 证书指纹不一致！`n  实际 $got`n  预期 $ExpectedCertSha256`n  这样签出来的包装不上已有版本。"
-        }
     }
 }
 
