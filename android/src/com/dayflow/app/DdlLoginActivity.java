@@ -53,6 +53,8 @@ public class DdlLoginActivity extends Activity {
     private Runnable stopTimer;
     private int lastProgress = 0;
     private String lastStatus = "";
+    /** 白屏时抓到的一小段 HTML（诊断用）。 */
+    private String pageSnippet = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -198,6 +200,7 @@ public class DdlLoginActivity extends Activity {
                             public void onReceiveValue(String value) {
                                 String v = value == null ? "" : value.replace("\"", "").trim();
                                 if ("0".equals(v)) {
+                                    captureSnippet();
                                     note("页面已加载但内容为空（脚本执行失败，见下方错误）");
                                 } else {
                                     note("已加载 " + shortUrl(currentUrl));
@@ -478,6 +481,29 @@ public class DdlLoginActivity extends Activity {
         });
     }
 
+    /** 页面空白时抓一小段 HTML：很多「白屏」其实是 WAF 挑战页或 302 空响应。 */
+    private void captureSnippet() {
+        if (web == null) {
+            return;
+        }
+        web.evaluateJavascript(
+                "(function(){try{var t=(document.title||'');var h=document.documentElement?document.documentElement.outerHTML:'';return JSON.stringify({title:t,html:(h||'').slice(0,400)});}catch(e){return '';}})()",
+                new android.webkit.ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String v) {
+                        if (v == null || v.isEmpty() || "null".equals(v)) {
+                            return;
+                        }
+                        String raw = v;
+                        if (raw.startsWith("\"") && raw.endsWith("\"")) {
+                            raw = raw.substring(1, raw.length() - 1).replace("\\\"", "\"").replace("\n", " ");
+                        }
+                        pageSnippet = raw;
+                        Log.w(TAG, "blank page snippet: " + raw);
+                    }
+                });
+    }
+
     private void rememberSub(String line) {
         synchronized (subErrors) {
             if (subErrors.size() >= 8) {
@@ -518,6 +544,9 @@ public class DdlLoginActivity extends Activity {
                 .append(" / ").append(android.os.Build.MODEL).append(nl);
         sb.append("status=").append(lastStatus).append(nl);
         sb.append("progress=").append(lastProgress).append(nl);
+        if (pageSnippet != null && !pageSnippet.isEmpty()) {
+            sb.append("snippet=").append(pageSnippet).append(nl);
+        }
         synchronized (subErrors) {
             int i = 1;
             for (String e : subErrors) {
