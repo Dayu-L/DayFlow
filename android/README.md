@@ -2,12 +2,12 @@
 
 ## 完整版
 
-APK 位置：`../DayFlow-1.29.0.apk`
+APK 位置：`../DayFlow-1.29.1.apk`
 
 SHA-256：
 
 ```
-13b053650af39a3e8ec617613981f29eba64654fa936bd5c93cf6710a747b9e7
+327627c9af7d3de05585469726e5813c719c4de32558eebf419c4274af59f948
 ```
 
 - 包名：`com.dayflow.app`
@@ -34,7 +34,7 @@ SHA-256：
 ```powershell
 $env:DAYFLOW_STORE_PASS = '签名密码'
 $env:DAYFLOW_KEY_PASS   = 'key 密码'
-pwsh -File android/build-apk.ps1 -Keystore .\android\keystore\ddl-test.jks -Dist .\DayFlow-1.29.0.apk
+pwsh -File android/build-apk.ps1 -Release -Version 1.29.0 -VersionCode 71
 ```
 
 ### 正式签名（覆盖安装已发布版本）

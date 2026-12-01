@@ -21,7 +21,7 @@
 </script>
 <style>
   /* 校园账号：验证码 / 短信面板（内联样式，不动 assets/style.css） */
-  .ddl-code-layer {
+  .ddlx-code-layer {
     position: fixed;
     inset: 0;
     z-index: 60;
@@ -32,7 +32,7 @@
   }
   /* hidden 属性要能压住上面的 display:flex（否则关不掉） */
   #ddlCodeLayer[hidden] { display: none; }
-  .ddl-code-card {
+  .ddlx-code-card {
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -43,7 +43,7 @@
     padding: 18px;
     width: min(86vw, 340px);
   }
-  .ddl-code-card h4 { margin: 0; font-size: 15px; font-weight: 600; }
+  .ddlx-code-card h4 { margin: 0; font-size: 15px; font-weight: 600; }
   #ddlCodeImg {
     width: 100%;
     max-height: 120px;
@@ -65,9 +65,9 @@
   #ddlCodeLayer .settings-actions { justify-content: flex-end; }
 
   /* ==================================================================
-     DDL 速查页（独立标签页，仿桌面版 dashboard；作用域 .ddl-page / .ddl-*）
+     DDL 速查页（独立标签页，仿桌面版 dashboard；作用域 .ddlx-page / .ddlx-*）
      ================================================================== */
-  .ddl-page {
+  .ddlx-page {
     display: none;
     flex-direction: column;
     gap: 16px;
@@ -80,50 +80,50 @@
   body.view-ddl .calendar { display: none; }
   body.view-ddl .features-page { display: none; }
   body.view-ddl .agent { display: none; }
-  body.view-ddl .ddl-page {
+  body.view-ddl .ddlx-page {
     display: flex;
     /* 底部固定标签栏别压住页脚 */
     padding-bottom: calc(20px + 64px);
   }
   /* hidden 要能压住上面的 display:flex */
-  .ddl-page [hidden] { display: none !important; }
+  .ddlx-page [hidden] { display: none !important; }
 
   /* ---------- 标题行 ---------- */
-  .ddl-head {
+  .ddlx-head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
     flex: none;
   }
-  .ddl-head-main { min-width: 0; }
-  .ddl-head h2 {
+  .ddlx-head-main { min-width: 0; }
+  .ddlx-head h2 {
     margin: 0;
     font-size: 24px;
     font-weight: 600;
     letter-spacing: -.02em;
     line-height: 1.15;
   }
-  .ddl-finding {
+  .ddlx-finding {
     margin: 5px 0 0;
     color: var(--muted);
     font-size: 12px;
     line-height: 1.5;
   }
-  .ddl-finding:empty { display: none; }
-  .ddl-head-side {
+  .ddlx-finding:empty { display: none; }
+  .ddlx-head-side {
     flex: none;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 6px;
   }
-  .ddl-head-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-  .ddl-stamp { color: var(--muted); font-size: 11px; line-height: 1.4; }
-  .ddl-stamp b { color: var(--text); font-family: var(--mono); font-weight: 500; }
+  .ddlx-head-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .ddlx-stamp { color: var(--muted); font-size: 11px; line-height: 1.4; }
+  .ddlx-stamp b { color: var(--text); font-family: var(--mono); font-weight: 500; }
 
   /* ---------- 按钮 / 输入 ---------- */
-  .ddl-btn {
+  .ddlx-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -139,15 +139,15 @@
     line-height: 18px;
     cursor: pointer;
   }
-  .ddl-btn:hover { border-color: var(--text); }
-  .ddl-btn:disabled { opacity: .55; cursor: default; }
-  .ddl-btn.accent { border-color: var(--data); color: var(--data); }
-  .ddl-btn.primary {
+  .ddlx-btn:hover { border-color: var(--text); }
+  .ddlx-btn:disabled { opacity: .55; cursor: default; }
+  .ddlx-btn.accent { border-color: var(--data); color: var(--data); }
+  .ddlx-btn.primary {
     background: var(--text);
     border-color: var(--text);
     color: var(--ground);
   }
-  .ddl-input {
+  .ddlx-input {
     flex: 1 1 120px;
     min-width: 0;
     padding: 7px 10px;
@@ -158,10 +158,10 @@
     font-family: inherit;
     font-size: 13px;
   }
-  .ddl-input:focus { outline: 2px solid var(--data); outline-offset: 1px; }
+  .ddlx-input:focus { outline: 2px solid var(--data); outline-offset: 1px; }
 
   /* ---------- 卡片 ---------- */
-  .ddl-card {
+  .ddlx-card {
     flex: none;
     display: flex;
     flex-direction: column;
@@ -171,10 +171,10 @@
     border-radius: var(--radius-card);
     background: var(--surface);
   }
-  .ddl-card-head { display: flex; align-items: baseline; gap: 8px; }
-  .ddl-card-head h3 { margin: 0; font-size: 15px; font-weight: 600; line-height: 22px; }
-  .ddl-card-head .ddl-count { color: var(--muted); font-size: 12px; }
-  .ddl-fold {
+  .ddlx-card-head { display: flex; align-items: baseline; gap: 8px; }
+  .ddlx-card-head h3 { margin: 0; font-size: 15px; font-weight: 600; line-height: 22px; }
+  .ddlx-card-head .ddlx-count { color: var(--muted); font-size: 12px; }
+  .ddlx-fold {
     margin-left: auto;
     padding: 2px 4px;
     border: 0;
@@ -184,38 +184,38 @@
     font-size: 12px;
     cursor: pointer;
   }
-  .ddl-fold:hover { color: var(--text); text-decoration: underline; }
-  .ddl-card.is-folded .ddl-rows,
-  .ddl-card.is-folded .ddl-closes { display: none; }
-  .ddl-card .ddl-hint { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
-  .ddl-card #ddlNativeStatus { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .ddlx-fold:hover { color: var(--text); text-decoration: underline; }
+  .ddlx-card.is-folded .ddlx-rows,
+  .ddlx-card.is-folded .ddlx-closes { display: none; }
+  .ddlx-card .ddlx-hint { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+  .ddlx-card #ddlNativeStatus { color: var(--muted); font-size: 12px; line-height: 1.5; }
 
   /* ---------- 登录失效横幅 ---------- */
-  .ddl-relogin {
+  .ddlx-relogin {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
     flex: none;
     padding: 10px 12px;
-    border: 1px solid var(--ddl-line);
+    border: 1px solid var(--ddlx-line);
     border-radius: var(--radius-control);
-    background: var(--ddl-soft);
+    background: var(--ddlx-soft);
     color: var(--negative);
     font-size: 12px;
     line-height: 1.5;
   }
-  .ddl-relogin .ddl-btn { margin-left: auto; }
+  .ddlx-relogin .ddlx-btn { margin-left: auto; }
 
   /* ---------- 登录卡 ---------- */
-  .ddl-login-fields { display: flex; flex-wrap: wrap; gap: 8px; }
-  .ddl-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ddlx-login-fields { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ddlx-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
   /* ---------- 筛选条 ---------- */
-  .ddl-filters { display: flex; flex-direction: column; gap: 8px; flex: none; }
-  .ddl-chipgroup { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-  .ddl-chiplabel { margin-right: 2px; color: var(--muted); font-size: 11px; }
-  .ddl-chip {
+  .ddlx-filters { display: flex; flex-direction: column; gap: 8px; flex: none; }
+  .ddlx-chipgroup { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .ddlx-chiplabel { margin-right: 2px; color: var(--muted); font-size: 11px; }
+  .ddlx-chip {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -229,20 +229,20 @@
     line-height: 18px;
     cursor: pointer;
   }
-  .ddl-chip .n { opacity: .65; font-family: var(--mono); font-size: 11px; }
-  .ddl-chip:hover { border-color: var(--text); color: var(--text); }
-  .ddl-chip[aria-pressed="true"] {
+  .ddlx-chip .n { opacity: .65; font-family: var(--mono); font-size: 11px; }
+  .ddlx-chip:hover { border-color: var(--text); color: var(--text); }
+  .ddlx-chip[aria-pressed="true"] {
     background: var(--text);
     border-color: var(--text);
     color: var(--surface);
   }
-  .ddl-chip[aria-pressed="true"] .n { opacity: .8; }
-  .ddl-chip.zero { opacity: .5; }
-  .ddl-chip.clear { border-style: dashed; }
+  .ddlx-chip[aria-pressed="true"] .n { opacity: .8; }
+  .ddlx-chip.zero { opacity: .5; }
+  .ddlx-chip.clear { border-style: dashed; }
 
   /* ---------- 主卡：最近截止 ---------- */
-  .ddl-hero-inner { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px; }
-  .ddl-hero-count {
+  .ddlx-hero-inner { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px; }
+  .ddlx-hero-count {
     color: var(--data);
     font-family: var(--mono);
     font-size: 32px;
@@ -251,9 +251,9 @@
     letter-spacing: -.02em;
     white-space: nowrap;
   }
-  .ddl-hero-count.over { color: var(--negative); }
-  .ddl-hero-task { flex: 1 1 160px; min-width: 0; }
-  .ddl-hero-title {
+  .ddlx-hero-count.over { color: var(--negative); }
+  .ddlx-hero-task { flex: 1 1 160px; min-width: 0; }
+  .ddlx-hero-title {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -263,13 +263,13 @@
     font-weight: 600;
     text-decoration: none;
   }
-  .ddl-hero-title:hover { text-decoration: underline; }
-  .ddl-hero-meta { margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.5; }
-  .ddl-hero-headline { font-size: 16px; font-weight: 600; line-height: 1.4; }
+  .ddlx-hero-title:hover { text-decoration: underline; }
+  .ddlx-hero-meta { margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .ddlx-hero-headline { font-size: 16px; font-weight: 600; line-height: 1.4; }
 
   /* ---------- 任务行 ---------- */
-  .ddl-rows { display: flex; flex-direction: column; }
-  .ddl-row {
+  .ddlx-rows { display: flex; flex-direction: column; }
+  .ddlx-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
@@ -278,9 +278,9 @@
     border-top: 1px solid var(--rule);
     cursor: pointer;
   }
-  .ddl-rows .ddl-row:first-child { border-top: 0; }
-  .ddl-rmain { min-width: 0; }
-  .ddl-rtitle {
+  .ddlx-rows .ddlx-row:first-child { border-top: 0; }
+  .ddlx-rmain { min-width: 0; }
+  .ddlx-rtitle {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -291,8 +291,8 @@
     line-height: 20px;
     text-decoration: none;
   }
-  .ddl-row:hover .ddl-rtitle { text-decoration: underline; }
-  .ddl-rsub {
+  .ddlx-row:hover .ddlx-rtitle { text-decoration: underline; }
+  .ddlx-rsub {
     margin-top: 2px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -301,13 +301,13 @@
     font-size: 11px;
     line-height: 16px;
   }
-  .ddl-rwhen { text-align: right; white-space: nowrap; }
-  .ddl-rdate { font-family: var(--mono); font-size: 12px; line-height: 18px; }
-  .ddl-rleft { color: var(--muted); font-family: var(--mono); font-size: 11px; line-height: 15px; }
-  .ddl-rleft.over { color: var(--negative); }
-  .ddl-ractions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
-  .ddl-row.is-muted .ddl-rtitle { color: var(--muted); font-weight: 400; }
-  .ddl-rdetail {
+  .ddlx-rwhen { text-align: right; white-space: nowrap; }
+  .ddlx-rdate { font-family: var(--mono); font-size: 12px; line-height: 18px; }
+  .ddlx-rleft { color: var(--muted); font-family: var(--mono); font-size: 11px; line-height: 15px; }
+  .ddlx-rleft.over { color: var(--negative); }
+  .ddlx-ractions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+  .ddlx-row.is-muted .ddlx-rtitle { color: var(--muted); font-weight: 400; }
+  .ddlx-rdetail {
     margin: 0 0 10px;
     padding: 10px 12px;
     border-radius: var(--radius-control);
@@ -317,7 +317,7 @@
     line-height: 1.7;
     overflow-wrap: anywhere;
   }
-  .ddl-iconbtn {
+  .ddlx-iconbtn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -332,12 +332,12 @@
     text-decoration: none;
     cursor: pointer;
   }
-  .ddl-iconbtn:hover,
-  .ddl-iconbtn.is-on { background: var(--active); color: var(--text); }
-  .ddl-iconbtn svg { width: 15px; height: 15px; }
+  .ddlx-iconbtn:hover,
+  .ddlx-iconbtn.is-on { background: var(--active); color: var(--text); }
+  .ddlx-iconbtn svg { width: 15px; height: 15px; }
 
   /* ---------- 平台标签 ---------- */
-  .ddl-plat {
+  .ddlx-plat {
     display: inline-block;
     margin-right: 5px;
     padding: 0 5px;
@@ -348,12 +348,12 @@
     line-height: 16px;
     vertical-align: 1px;
   }
-  .ddl-plat.zhs { background: rgba(36, 123, 80, .12); color: var(--positive); }
-  .ddl-plat.aita { background: rgba(146, 64, 14, .12); color: var(--warning); }
+  .ddlx-plat.zhs { background: rgba(36, 123, 80, .12); color: var(--positive); }
+  .ddlx-plat.aita { background: rgba(146, 64, 14, .12); color: var(--warning); }
 
   /* ---------- 课程关闭 ---------- */
-  .ddl-closes { display: flex; flex-direction: column; }
-  .ddl-crow {
+  .ddlx-closes { display: flex; flex-direction: column; }
+  .ddlx-crow {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -361,8 +361,8 @@
     padding: 9px 0;
     border-top: 1px solid var(--rule);
   }
-  .ddl-closes .ddl-crow:first-child { border-top: 0; }
-  .ddl-ctitle {
+  .ddlx-closes .ddlx-crow:first-child { border-top: 0; }
+  .ddlx-ctitle {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -372,7 +372,7 @@
   }
 
   /* ---------- 空态 / 页脚 ---------- */
-  .ddl-empty {
+  .ddlx-empty {
     flex: none;
     padding: 18px 14px;
     border: 1px dashed var(--control);
@@ -381,7 +381,7 @@
     font-size: 13px;
     text-align: center;
   }
-  .ddl-foot {
+  .ddlx-foot {
     flex: none;
     padding: 6px 0 4px;
     color: var(--faint);
@@ -389,7 +389,7 @@
     line-height: 1.6;
     text-align: center;
   }
-  .ddl-groups { display: flex; flex-direction: column; gap: 12px; flex: none; }
+  .ddlx-groups { display: flex; flex-direction: column; gap: 12px; flex: none; }
 </style>
 </head>
 <body class="view-calendar">
@@ -842,68 +842,68 @@
   </section>
 
   <!-- ================= DDL 速查页 ================= -->
-  <section class="ddl-page" id="ddlPage" aria-label="DDL 速查">
-    <header class="ddl-head">
-      <div class="ddl-head-main">
+  <section class="ddlx-page" id="ddlPage" aria-label="DDL 速查">
+    <header class="ddlx-head">
+      <div class="ddlx-head-main">
         <h2>DDL 速查</h2>
-        <p class="ddl-finding" id="ddlFinding" role="status">正在加载…</p>
+        <p class="ddlx-finding" id="ddlFinding" role="status">正在加载…</p>
       </div>
-      <div class="ddl-head-side">
-        <div class="ddl-head-actions">
-          <button type="button" class="ddl-btn" id="ddlRefreshBtn">刷新</button>
-          <button type="button" class="ddl-btn primary" id="ddlDeepBtn">深扫</button>
-          <button type="button" class="ddl-chip" id="ddlLoginToggle" aria-pressed="false" title="登录 / 切换校园账号">账号</button>
+      <div class="ddlx-head-side">
+        <div class="ddlx-head-actions">
+          <button type="button" class="ddlx-btn" id="ddlRefreshBtn">刷新</button>
+          <button type="button" class="ddlx-btn primary" id="ddlDeepBtn">深扫</button>
+          <button type="button" class="ddlx-chip" id="ddlLoginToggle" aria-pressed="false" title="登录 / 切换校园账号">账号</button>
         </div>
-        <span class="ddl-stamp">数据截至 <b id="ddlStamp">—</b></span>
+        <span class="ddlx-stamp">数据截至 <b id="ddlStamp">—</b></span>
       </div>
     </header>
 
-    <div class="ddl-relogin" id="ddlRelogin" hidden>
+    <div class="ddlx-relogin" id="ddlRelogin" hidden>
       <span>登录状态已失效，新数据抓不下来了（已存数据不受影响）。</span>
-      <button type="button" class="ddl-btn" id="ddlReloginBtn">去登录</button>
+      <button type="button" class="ddlx-btn" id="ddlReloginBtn">去登录</button>
     </div>
 
     <!-- 登录卡：有原生内核时是学号密码直登，浏览器 / 旧包时只留网页版同步入口 -->
-    <section class="ddl-card ddl-login" id="ddlLoginCard" hidden>
-      <div class="ddl-card-head">
+    <section class="ddlx-card ddlx-login" id="ddlLoginCard" hidden>
+      <div class="ddlx-card-head">
         <h3>校园账号</h3>
-        <span class="ddl-count" id="ddlLoginState">未登录</span>
+        <span class="ddlx-count" id="ddlLoginState">未登录</span>
       </div>
       <div id="ddlNativeRow" hidden>
         <span id="ddlNativeStatus">本机内核 · 未启动</span>
       </div>
-      <div class="ddl-login-fields" id="ddlAccountRow" hidden>
-        <input class="ddl-input" id="ddlSid" placeholder="学号" inputmode="numeric" autocomplete="username">
-        <input class="ddl-input" id="ddlPwd" type="password" placeholder="密码" autocomplete="current-password">
+      <div class="ddlx-login-fields" id="ddlAccountRow" hidden>
+        <input class="ddlx-input" id="ddlSid" placeholder="学号" inputmode="numeric" autocomplete="username">
+        <input class="ddlx-input" id="ddlPwd" type="password" placeholder="密码" autocomplete="current-password">
       </div>
-      <div class="ddl-actions" id="ddlAccountActions" hidden>
-        <button type="button" class="ddl-btn accent" id="ddlLoginEclassPwd">登录乐学</button>
-        <button type="button" class="ddl-btn accent" id="ddlLoginAitaPwd">登录延河</button>
-        <button type="button" class="ddl-btn" id="ddlForgetCreds">忘记密码</button>
+      <div class="ddlx-actions" id="ddlAccountActions" hidden>
+        <button type="button" class="ddlx-btn accent" id="ddlLoginEclassPwd">登录乐学</button>
+        <button type="button" class="ddlx-btn accent" id="ddlLoginAitaPwd">登录延河</button>
+        <button type="button" class="ddlx-btn" id="ddlForgetCreds">忘记密码</button>
       </div>
-      <div class="ddl-actions" id="ddlNativeActions" hidden>
-        <button type="button" class="ddl-btn" id="ddlLoginEclass">乐学网页登录</button>
-        <button type="button" class="ddl-btn" id="ddlLoginAita">延河网页登录</button>
-        <button type="button" class="ddl-btn" id="ddlLoginZhs">智慧树网页登录</button>
-        <button type="button" class="ddl-btn" id="ddlClearBtn">清除登录</button>
+      <div class="ddlx-actions" id="ddlNativeActions" hidden>
+        <button type="button" class="ddlx-btn" id="ddlLoginEclass">乐学网页登录</button>
+        <button type="button" class="ddlx-btn" id="ddlLoginAita">延河网页登录</button>
+        <button type="button" class="ddlx-btn" id="ddlLoginZhs">智慧树网页登录</button>
+        <button type="button" class="ddlx-btn" id="ddlClearBtn">清除登录</button>
       </div>
-      <p class="ddl-hint" id="ddlAccountHint" hidden>学号密码只用本机系统密钥加密保存，用于自动续期；不上传。</p>
-      <p class="ddl-hint" id="ddlNativeHint" hidden>智慧树没有学号密码登录，只能走「网页登录」。</p>
+      <p class="ddlx-hint" id="ddlAccountHint" hidden>学号密码只用本机系统密钥加密保存，用于自动续期；不上传。</p>
+      <p class="ddlx-hint" id="ddlNativeHint" hidden>智慧树没有学号密码登录，只能走「网页登录」。</p>
       <div id="ddlWebFallback" hidden>
-        <p class="ddl-hint">网页版没有本机内核：在电脑上跑延河 DDL 巡检，把地址填成云端 ddls.json 或 http://电脑IP:8765，就能「从电脑同步」。</p>
-        <div class="ddl-login-fields" style="margin-top:8px;">
-          <input class="ddl-input" id="sYanhektUrl" placeholder="留空即用云端 ddls.json" autocomplete="off" spellcheck="false">
-          <button type="button" class="ddl-btn accent" id="yanhektSyncBtn">从电脑同步</button>
+        <p class="ddlx-hint">网页版没有本机内核：在电脑上跑延河 DDL 巡检，把地址填成云端 ddls.json 或 http://电脑IP:8765，就能「从电脑同步」。</p>
+        <div class="ddlx-login-fields" style="margin-top:8px;">
+          <input class="ddlx-input" id="sYanhektUrl" placeholder="留空即用云端 ddls.json" autocomplete="off" spellcheck="false">
+          <button type="button" class="ddlx-btn accent" id="yanhektSyncBtn">从电脑同步</button>
         </div>
       </div>
     </section>
 
-    <div class="ddl-filters" id="ddlFilters" hidden></div>
+    <div class="ddlx-filters" id="ddlFilters" hidden></div>
     <div id="ddlHero" hidden></div>
-    <div class="ddl-groups" id="ddlGroups"></div>
-    <div class="ddl-empty" id="ddlEmpty" hidden>还没有同步过，点右上角「刷新」</div>
+    <div class="ddlx-groups" id="ddlGroups"></div>
+    <div class="ddlx-empty" id="ddlEmpty" hidden>还没有同步过，点右上角「刷新」</div>
 
-    <footer class="ddl-foot">乐学 × 延河课堂 × 智慧树 · 数据来自平台官方接口 · 内核在手机上直接抓取</footer>
+    <footer class="ddlx-foot">乐学 × 延河课堂 × 智慧树 · 数据来自平台官方接口 · 内核在手机上直接抓取</footer>
   </section>
 </div>
 
@@ -1720,8 +1720,8 @@
 </script>
 
 <!-- 校园账号验证码 / 短信面板（学号密码登录用，默认隐藏） -->
-<div class="ddl-code-layer" id="ddlCodeLayer" hidden>
-  <div class="ddl-code-card" role="dialog" aria-modal="true" aria-labelledby="ddlCodeTitle">
+<div class="ddlx-code-layer" id="ddlCodeLayer" hidden>
+  <div class="ddlx-code-card" role="dialog" aria-modal="true" aria-labelledby="ddlCodeTitle">
     <h4 id="ddlCodeTitle">需要验证码</h4>
     <img id="ddlCodeImg" alt="图形验证码" hidden>
     <p id="ddlCodeTip" class="field-hint"></p>

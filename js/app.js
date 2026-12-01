@@ -2690,16 +2690,16 @@
   }
 
   function ddlPlatClass(plat) {
-    if (plat === '智慧树') return 'ddl-plat zhs';
-    if (plat === '延河课堂') return 'ddl-plat aita';
-    return 'ddl-plat';
+    if (plat === '智慧树') return 'ddlx-plat zhs';
+    if (plat === '延河课堂') return 'ddlx-plat aita';
+    return 'ddlx-plat';
   }
 
   function ddlIconBtn(kind, key, label, iconKey) {
-    const attr = kind === 'ignore' ? 'data-ddl-ignore'
-      : kind === 'restore' ? 'data-ddl-restore'
-        : 'data-ddl-detail';
-    return '<button type="button" class="ddl-iconbtn" ' + attr + '="' + U.escapeHTML(String(key || '')) +
+    const attr = kind === 'ignore' ? 'data-ddlx-ignore'
+      : kind === 'restore' ? 'data-ddlx-restore'
+        : 'data-ddlx-detail';
+    return '<button type="button" class="ddlx-iconbtn" ' + attr + '="' + U.escapeHTML(String(key || '')) +
       '" aria-label="' + label + '" title="' + label + '"' +
       (kind === 'detail' ? ' aria-expanded="false"' : '') + '>' + DDL_ICONS[iconKey] + '</button>';
   }
@@ -2728,30 +2728,30 @@
     } else if (mode !== 'done') {
       if (desc) actions += ddlIconBtn('detail', key, '详情', 'chevD');
       if (url) {
-        actions += '<a class="ddl-iconbtn" href="' + U.escapeHTML(url) +
+        actions += '<a class="ddlx-iconbtn" href="' + U.escapeHTML(url) +
           '" target="_blank" rel="noopener" aria-label="打开任务页" title="打开">' + DDL_ICONS.ext + '</a>';
       }
       if (key) actions += ddlIconBtn('ignore', key, '忽略', 'eyeOff');
     }
 
-    let html = '<div class="ddl-row' + (mode ? ' is-muted' : '') + '"' +
+    let html = '<div class="ddlx-row' + (mode ? ' is-muted' : '') + '"' +
       (url ? ' data-url="' + U.escapeHTML(url) + '"' : '') + '>' +
-      '<div class="ddl-rmain">' +
+      '<div class="ddlx-rmain">' +
       (url
-        ? '<a class="ddl-rtitle" href="' + U.escapeHTML(url) + '" target="_blank" rel="noopener">' + U.escapeHTML(title) + '</a>'
-        : '<span class="ddl-rtitle">' + U.escapeHTML(title) + '</span>') +
-      '<div class="ddl-rsub">' + sub + '</div>' +
+        ? '<a class="ddlx-rtitle" href="' + U.escapeHTML(url) + '" target="_blank" rel="noopener">' + U.escapeHTML(title) + '</a>'
+        : '<span class="ddlx-rtitle">' + U.escapeHTML(title) + '</span>') +
+      '<div class="ddlx-rsub">' + sub + '</div>' +
       '</div>' +
-      '<div class="ddl-rwhen">' +
-      (dateText ? '<div class="ddl-rdate">' + dateText + '</div>' : '') +
-      (leftText ? '<div class="ddl-rleft' + (over ? ' over' : '') + '">' + U.escapeHTML(leftText) + '</div>' : '') +
+      '<div class="ddlx-rwhen">' +
+      (dateText ? '<div class="ddlx-rdate">' + dateText + '</div>' : '') +
+      (leftText ? '<div class="ddlx-rleft' + (over ? ' over' : '') + '">' + U.escapeHTML(leftText) + '</div>' : '') +
       '</div>' +
-      '<div class="ddl-ractions">' + actions + '</div>' +
+      '<div class="ddlx-ractions">' + actions + '</div>' +
       '</div>';
     if (desc) {
       const body = U.escapeHTML(desc.length > 800 ? desc.slice(0, 800) + '……（完整说明见任务页）' : desc)
         .replace(/\n/g, '<br>');
-      html += '<div class="ddl-rdetail" hidden>' + body + '</div>';
+      html += '<div class="ddlx-rdetail" hidden>' + body + '</div>';
     }
     return html;
   }
@@ -2769,14 +2769,14 @@
       U.escapeHTML(college || '学院未标注');
     const when = ddlFmtEnd(c.end);
     const leftText = passed ? '已关闭' : (String(c.left || '').trim() || ddlLeftText(c.end));
-    return '<div class="ddl-crow">' +
-      '<div class="ddl-rmain">' +
-      '<div class="ddl-ctitle">' + U.escapeHTML(String(c.title || '').trim() || '未命名课程') + '</div>' +
-      '<div class="ddl-rsub">' + sub + '</div>' +
+    return '<div class="ddlx-crow">' +
+      '<div class="ddlx-rmain">' +
+      '<div class="ddlx-ctitle">' + U.escapeHTML(String(c.course || c.title || '').trim() || '未命名课程') + '</div>' +
+      '<div class="ddlx-rsub">' + sub + '</div>' +
       '</div>' +
-      '<div class="ddl-rwhen">' +
-      (when ? '<div class="ddl-rdate">' + when + '</div>' : '') +
-      '<div class="ddl-rleft' + (passed ? ' over' : '') + '">' + U.escapeHTML(leftText) + '</div>' +
+      '<div class="ddlx-rwhen">' +
+      (when ? '<div class="ddlx-rdate">' + when + '</div>' : '') +
+      '<div class="ddlx-rleft' + (passed ? ' over' : '') + '">' + U.escapeHTML(leftText) + '</div>' +
       '</div>' +
       '</div>';
   }
@@ -2791,11 +2791,11 @@
   function ddlGroupHTML(key, title, body, count) {
     if (!count || !body) return '';
     const folded = ddlGroupFolded(key);
-    return '<section class="ddl-card' + (folded ? ' is-folded' : '') + '" data-ddl-group="' + key + '">' +
-      '<div class="ddl-card-head">' +
+    return '<section class="ddlx-card' + (folded ? ' is-folded' : '') + '" data-ddlx-group="' + key + '">' +
+      '<div class="ddlx-card-head">' +
       '<h3>' + title + '</h3>' +
-      '<span class="ddl-count">' + count + ' 项</span>' +
-      '<button type="button" class="ddl-fold" data-ddl-fold="' + key + '" aria-expanded="' +
+      '<span class="ddlx-count">' + count + ' 项</span>' +
+      '<button type="button" class="ddlx-fold" data-ddlx-fold="' + key + '" aria-expanded="' +
       (folded ? 'false' : 'true') + '">' + (folded ? '展开' : '收起') + '</button>' +
       '</div>' + body + '</section>';
   }
@@ -2868,14 +2868,14 @@
   function ddlHeroHTML(d, hero) {
     if (!hero) {
       if (d.filtered) {
-        return '<section class="ddl-card"><div class="ddl-hero-inner"><div>' +
-          '<div class="ddl-hero-headline">当前筛选下没有任务</div>' +
-          '<div class="ddl-hero-meta">' + U.escapeHTML(ddlFilterCond()) +
+        return '<section class="ddlx-card"><div class="ddlx-hero-inner"><div>' +
+          '<div class="ddlx-hero-headline">当前筛选下没有任务</div>' +
+          '<div class="ddlx-hero-meta">' + U.escapeHTML(ddlFilterCond()) +
           '。换个条件，或点上方「清空筛选」。</div></div></div></section>';
       }
-      return '<section class="ddl-card"><div class="ddl-hero-inner"><div>' +
-        '<div class="ddl-hero-headline">🎉 没有待办</div>' +
-        '<div class="ddl-hero-meta">下次同步发现新任务会自动出现在这里</div>' +
+      return '<section class="ddlx-card"><div class="ddlx-hero-inner"><div>' +
+        '<div class="ddlx-hero-headline">🎉 没有待办</div>' +
+        '<div class="ddlx-hero-meta">下次同步发现新任务会自动出现在这里</div>' +
         '</div></div></section>';
     }
     const cnt = ddlHeroCount(hero.end);
@@ -2884,13 +2884,13 @@
     const plat = String(hero.platform || '').trim();
     const meta = [plat, String(hero.course || '').trim(), String(hero.kind || '').trim()]
       .filter(Boolean).join(' · ') + (ddlFmtEnd(hero.end) ? ' · 截止 ' + ddlFmtEnd(hero.end) : '');
-    return '<section class="ddl-card"><div class="ddl-hero-inner">' +
-      '<div class="ddl-hero-count' + (cnt.over ? ' over' : '') + '">' + cnt.text + '</div>' +
-      '<div class="ddl-hero-task">' +
+    return '<section class="ddlx-card"><div class="ddlx-hero-inner">' +
+      '<div class="ddlx-hero-count' + (cnt.over ? ' over' : '') + '">' + cnt.text + '</div>' +
+      '<div class="ddlx-hero-task">' +
       (url
-        ? '<a class="ddl-hero-title" href="' + U.escapeHTML(url) + '" target="_blank" rel="noopener">' + U.escapeHTML(title) + '</a>'
-        : '<span class="ddl-hero-title">' + U.escapeHTML(title) + '</span>') +
-      '<div class="ddl-hero-meta">' + U.escapeHTML(meta) + '</div>' +
+        ? '<a class="ddlx-hero-title" href="' + U.escapeHTML(url) + '" target="_blank" rel="noopener">' + U.escapeHTML(title) + '</a>'
+        : '<span class="ddlx-hero-title">' + U.escapeHTML(title) + '</span>') +
+      '<div class="ddlx-hero-meta">' + U.escapeHTML(meta) + '</div>' +
       '</div></div></section>';
   }
 
@@ -2923,31 +2923,31 @@
     }
 
     const chip = (attr, val, label, on, n, title) =>
-      '<button type="button" class="ddl-chip' + (n === 0 && !on ? ' zero' : '') + '" ' + attr +
+      '<button type="button" class="ddlx-chip' + (n === 0 && !on ? ' zero' : '') + '" ' + attr +
       '="' + U.escapeHTML(val) + '" aria-pressed="' + (on ? 'true' : 'false') + '"' +
       (title ? ' title="' + U.escapeHTML(title) + '"' : '') + '>' + U.escapeHTML(label) +
       '<span class="n">' + n + '</span></button>';
 
     const groups = [];
-    let pg = '<div class="ddl-chipgroup" role="group" aria-label="按数据源筛选"><span class="ddl-chiplabel">来源</span>' +
-      chip('data-ddl-plat', 'all', '全部', ddlFilterPlat === 'all',
+    let pg = '<div class="ddlx-chipgroup" role="group" aria-label="按数据源筛选"><span class="ddlx-chiplabel">来源</span>' +
+      chip('data-ddlx-plat', 'all', '全部', ddlFilterPlat === 'all',
         ddlCountRows(rows, 'all', ddlFilterKinds), '不限来源');
     plats.forEach((p) => {
-      pg += chip('data-ddl-plat', p, p, ddlFilterPlat === p,
+      pg += chip('data-ddlx-plat', p, p, ddlFilterPlat === p,
         ddlCountRows(rows, p, ddlFilterKinds), '只看 ' + p + '（单选）');
     });
     groups.push(pg + '</div>');
 
-    let kg = '<div class="ddl-chipgroup" role="group" aria-label="按任务类型筛选（可多选）"><span class="ddl-chiplabel">类型</span>' +
-      chip('data-ddl-kind', 'all', '全部', ddlFilterKinds.length === 0,
+    let kg = '<div class="ddlx-chipgroup" role="group" aria-label="按任务类型筛选（可多选）"><span class="ddlx-chiplabel">类型</span>' +
+      chip('data-ddlx-kind', 'all', '全部', ddlFilterKinds.length === 0,
         ddlCountRows(rows, ddlFilterPlat, []), '不限类型');
     kinds.forEach((k) => {
-      kg += chip('data-ddl-kind', k, DDL_KIND_LABEL[k] || k, ddlFilterKinds.indexOf(k) >= 0,
+      kg += chip('data-ddlx-kind', k, DDL_KIND_LABEL[k] || k, ddlFilterKinds.indexOf(k) >= 0,
         ddlCountRows(rows, ddlFilterPlat, [k]), '可多选：再点一次取消');
     });
     groups.push(kg + '</div>');
 
-    groups.push('<div class="ddl-chipgroup"><button type="button" class="ddl-chip clear" data-ddl-clear' +
+    groups.push('<div class="ddlx-chipgroup"><button type="button" class="ddlx-chip clear" data-ddlx-clear' +
       (ddlFilterPlat === 'all' && !ddlFilterKinds.length ? ' hidden' : '') + '>清空筛选</button></div>');
     box.hidden = false;
     box.innerHTML = groups.join('');
@@ -2969,7 +2969,7 @@
     html += ddlGroupHTML('later', '📅 更远期', ddlRowsHTML(f.later, 'later'), (f.later || []).length);
     html += ddlGroupHTML('unknown', '❓ 提交状态未知', ddlRowsHTML(f.unknown, 'unknown'), (f.unknown || []).length);
     html += ddlGroupHTML('closes', '🏁 课程关闭时间',
-      closes.length ? '<div class="ddl-closes">' + closes.map(ddlCloseHTML).join('') + '</div>' : '', closes.length);
+      closes.length ? '<div class="ddlx-closes">' + closes.map(ddlCloseHTML).join('') + '</div>' : '', closes.length);
     html += ddlGroupHTML('done', '✅ 已完成', ddlRowsHTML(f.done, 'done'), (f.done || []).length);
     html += ddlGroupHTML('ignored', '👁 已忽略', ddlRowsHTML(f.ignored, 'ignored'), (f.ignored || []).length);
     if (els.ddlGroups) els.ddlGroups.innerHTML = html;
@@ -3056,9 +3056,9 @@
   }
 
   function ddlToggleGroup(btn) {
-    const card = btn.closest('.ddl-card');
+    const card = btn.closest('.ddlx-card');
     if (!card) return;
-    const key = btn.getAttribute('data-ddl-fold');
+    const key = btn.getAttribute('data-ddlx-fold');
     const folded = card.classList.toggle('is-folded');
     ddlFoldOpen[key] = !folded;
     btn.textContent = folded ? '展开' : '收起';
@@ -3066,9 +3066,9 @@
   }
 
   function ddlToggleDetail(btn) {
-    const row = btn.closest('.ddl-row');
+    const row = btn.closest('.ddlx-row');
     const panel = row && row.nextElementSibling;
-    if (!panel || !panel.classList.contains('ddl-rdetail')) return;
+    if (!panel || !panel.classList.contains('ddlx-rdetail')) return;
     const open = !panel.hidden;
     panel.hidden = open;
     btn.setAttribute('aria-expanded', open ? 'false' : 'true');
@@ -3186,38 +3186,38 @@
 
   /* 事件委托：DOM 重建后依然生效，无需重绑 */
   function onDdlPageClick(e) {
-    const platChip = e.target.closest('[data-ddl-plat]');
+    const platChip = e.target.closest('[data-ddlx-plat]');
     if (platChip) {
-      const val = platChip.getAttribute('data-ddl-plat');
+      const val = platChip.getAttribute('data-ddlx-plat');
       ddlFilterPlat = val === ddlFilterPlat ? 'all' : val;
       renderDdlPage(ddlViewData);
       return;
     }
-    const kindChip = e.target.closest('[data-ddl-kind]');
+    const kindChip = e.target.closest('[data-ddlx-kind]');
     if (kindChip) {
-      const val = kindChip.getAttribute('data-ddl-kind');
+      const val = kindChip.getAttribute('data-ddlx-kind');
       if (val === 'all') ddlFilterKinds = [];
       else if (ddlFilterKinds.indexOf(val) >= 0) ddlFilterKinds = ddlFilterKinds.filter((k) => k !== val);
       else ddlFilterKinds = ddlFilterKinds.concat(val);
       renderDdlPage(ddlViewData);
       return;
     }
-    if (e.target.closest('[data-ddl-clear]')) {
+    if (e.target.closest('[data-ddlx-clear]')) {
       ddlFilterPlat = 'all';
       ddlFilterKinds = [];
       renderDdlPage(ddlViewData);
       return;
     }
-    const fold = e.target.closest('[data-ddl-fold]');
+    const fold = e.target.closest('[data-ddlx-fold]');
     if (fold) { ddlToggleGroup(fold); return; }
-    const det = e.target.closest('[data-ddl-detail]');
+    const det = e.target.closest('[data-ddlx-detail]');
     if (det) { ddlToggleDetail(det); return; }
-    const ig = e.target.closest('[data-ddl-ignore]');
-    if (ig) { ddlSetIgnored(ig.getAttribute('data-ddl-ignore'), true); return; }
-    const un = e.target.closest('[data-ddl-restore]');
-    if (un) { ddlSetIgnored(un.getAttribute('data-ddl-restore'), false); return; }
+    const ig = e.target.closest('[data-ddlx-ignore]');
+    if (ig) { ddlSetIgnored(ig.getAttribute('data-ddlx-ignore'), true); return; }
+    const un = e.target.closest('[data-ddlx-restore]');
+    if (un) { ddlSetIgnored(un.getAttribute('data-ddlx-restore'), false); return; }
     /* 整行点击 = 打开任务页；点链接与图标按钮不触发 */
-    const row = e.target.closest('.ddl-row');
+    const row = e.target.closest('.ddlx-row');
     if (row && !e.target.closest('a') && !e.target.closest('button')) {
       const url = row.getAttribute('data-url');
       if (url) window.open(url, '_blank', 'noopener');
